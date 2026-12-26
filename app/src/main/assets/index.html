@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Семейная Викторина — ТВ</title>
+<script src="host_url.js"></script>
+<style>
+  :root {
+    --bg: #070b16;
+    --bg2: #0f1629;
+    --card: #141d36;
+    --card-hi: #1b2849;
+    --border: rgba(255,255,255,0.10);
+    --gold: #f5c542;
+    --gold-glow: rgba(245,197,66,0.55);
+    --text: #f3f6ff;
+    --muted: #93a3c7;
+    --accent: #3b82f6;
+    --green: #22c55e;
+    --red: #ef4444;
+    --purple: #a855f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 0%, #16213e 0%, #070b16 70%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  /* Safe TV overscan container */
+  .tv-shell {
+    width: 100%; height: 100%;
+    padding: 2.2vh 2.8vw;
+    display: flex; flex-direction: column;
+  }
+  .hidden { display: none !important; }
+
+  /* Focus ring for D-pad */
+  .focusable {
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    outline: none;
+  }
+  .focusable.focused {
+    border-color: var(--gold) !important;
+    box-shadow: 0 0 0 3.5px var(--gold), 0 0 26px var(--gold-glow) !important;
+    transform: scale(1.035);
+    z-index: 20;
+    position: relative;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 1.2vw; margin-bottom: 1.8vh; flex-shrink: 0;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 0.9vw;
+  }
+  .brand-badge {
+    width: 4.8vh; height: 4.8vh; border-radius: 1.2vh;
+    background: linear-gradient(135deg, #f5c542, #d97706);
+    color: #0b0f1c; font-weight: 900; font-size: 2.6vh;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 18px rgba(245,197,66,0.35);
+  }
+  .brand h1 { font-size: 2.8vh; font-weight: 800; letter-spacing: 0.02em; }
+  .brand small { display: block; color: var(--muted); font-size: 1.5vh; font-weight: 500; }
+
+  .pill-row { display: flex; align-items: center; gap: 0.9vw; }
+  .pill {
+    background: rgba(255,255,255,0.06); border: 1.5px solid var(--border);
+    border-radius: 999px; padding: 0.8vh 1.3vw; font-size: 1.8vh; font-weight: 700;
+    color: var(--text); display: flex; align-items: center; gap: 0.5vw;
+  }
+  .pill.gold { color: var(--gold); border-color: rgba(245,197,66,0.4); background: rgba(245,197,66,0.10); }
+  .btn {
+    background: var(--card); border: 2px solid var(--border); color: var(--text);
+    border-radius: 1.2vh; padding: 1.0vh 1.4vw; font-size: 1.85vh; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.5vw;
+    white-space: nowrap;
+  }
+  .btn.primary {
+    background: linear-gradient(135deg, #f5c542, #e09f1f);
+    color: #0a0f1d; border-color: #fde08d;
+  }
+  .btn.accent { background: #1d4ed8; border-color: #3b82f6; }
+  .btn.danger { background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+  .btn.active-tab { background: rgba(245,197,66,0.18); border-color: var(--gold); color: var(--gold); }
+
+  /* === SETUP SCREEN === */
+  .setup-grid {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: 1fr 24vw; gap: 1.8vw;
+  }
+  .setup-left {
+    display: flex; flex-direction: column; min-height: 0;
+    background: rgba(15,22,41,0.75); border: 1.5px solid var(--border);
+    border-radius: 2vh; padding: 1.8vh 1.6vw;
+  }
+  .setup-controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.8vw; margin-bottom: 1.4vh;
+  }
+  .round-tabs { display: flex; gap: 0.6vw; margin-bottom: 1.2vh; align-items: center; }
+  .round-hint { margin-left: auto; font-size: 1.65vh; color: var(--muted); }
+  .cat-grid {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0.9vh 0.8vw; align-content: start; overflow-y: auto; padding: 4px;
+  }
+  .cat-chip {
+    background: var(--card); border: 2px solid var(--border);
+    border-radius: 1.2vh; padding: 1.0vh 0.8vw;
+    display: flex; align-items: center; gap: 0.6vw;
+    cursor: pointer; position: relative; min-height: 6.2vh;
+  }
+  .cat-chip .ci { font-size: 2.6vh; flex-shrink: 0; }
+  .cat-chip .cn { font-size: 1.65vh; font-weight: 700; line-height: 1.15; flex: 1; }
+  .cat-chip .cb {
+    font-size: 1.3vh; font-weight: 800; padding: 0.25vh 0.5vw; border-radius: 0.6vh;
+    background: rgba(255,255,255,0.08); color: var(--muted); flex-shrink: 0;
+  }
+  .cat-chip.sel-cur {
+    background: rgba(245,197,66,0.16); border-color: var(--gold);
+  }
+  .cat-chip.sel-cur .cb { background: var(--gold); color: #0a0f1d; }
+  .cat-chip.sel-other {
+    background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.45); opacity: 0.72;
+  }
+  .cat-chip.sel-other .cb { background: #2563eb; color: #fff; }
+
+  .setup-right {
+    display: flex; flex-direction: column; gap: 1.4vh;
+    background: rgba(15,22,41,0.85); border: 1.5px solid var(--border);
+    border-radius: 2vh; padding: 1.8vh 1.4vw; align-items: center; text-align: center;
+  }
+  .qr-box {
+    background: #fff; padding: 1.2vh; border-radius: 1.6vh;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .qr-box canvas { display: block; width: 25vh; height: 25vh; image-rendering: pixelated; }
+  .seed-display {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 3.0vh; font-weight: 900; letter-spacing: 0.16em;
+    color: var(--gold); background: rgba(245,197,66,0.10);
+    border: 1.5px solid rgba(245,197,66,0.35);
+    padding: 0.6vh 1.4vw; border-radius: 1vh;
+  }
+  .sync-sub { font-size: 1.55vh; color: var(--muted); line-height: 1.35; }
+  .setup-actions { width: 100%; display: flex; flex-direction: column; gap: 1vh; margin-top: auto; }
+  .setup-actions .btn { width: 100%; padding: 1.35vh 1vw; font-size: 2.0vh; }
+  .stats-line { font-size: 1.45vh; color: var(--muted); }
+
+  /* === GAME BOARD === */
+  .board-wrap {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; gap: 1.2vh;
+  }
+  .board-row {
+    flex: 1; min-height: 0;
+    display: grid; gap: 0.9vw; align-items: stretch;
+  }
+  .row-cat {
+    background: linear-gradient(135deg, #162242, #101830);
+    border: 1.5px solid rgba(245,197,66,0.28);
+    border-radius: 1.4vh; padding: 0.8vh 1.1vw;
+    display: flex; align-items: center; gap: 0.8vw;
+  }
+  .row-cat .ri { font-size: 3.4vh; flex-shrink: 0; }
+  .row-cat .rn { font-size: 2.15vh; font-weight: 800; line-height: 1.15; color: #f8fafc; }
+  .tile {
+    background: linear-gradient(180deg, #192852 0%, #111b38 100%);
+    border: 2px solid rgba(99,141,255,0.28);
+    border-radius: 1.4vh;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3.8vh; font-weight: 900; color: var(--gold);
+    text-shadow: 0 2px 10px rgba(0,0,0,0.45);
+    cursor: pointer; position: relative;
+  }
+  .tile.used {
+    background: rgba(15,22,41,0.35);
+    border-color: rgba(255,255,255,0.05);
+    color: rgba(255,255,255,0.12);
+    text-shadow: none;
+  }
+  .tile.used::after {
+    content: "✓"; font-size: 2.6vh; color: rgba(255,255,255,0.14);
+  }
+  .tile.used span { display: none; }
+
+  /* === OVERLAYS & MODALS === */
+  .overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(5, 8, 18, 0.92);
+    backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 3.5vh 4vw;
+  }
+  .modal-card {
+    width: 100%; max-width: 86vw; max-height: 90vh;
+    background: linear-gradient(180deg, #152040 0%, #0d1428 100%);
+    border: 2px solid rgba(245,197,66,0.45);
+    border-radius: 2.6vh; padding: 3.4vh 3.8vw;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.75);
+    display: flex; flex-direction: column; gap: 2.4vh;
+  }
+  .q-head {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1.5px solid var(--border); padding-bottom: 1.6vh;
+  }
+  .q-cat { font-size: 2.6vh; font-weight: 800; color: var(--muted); display: flex; align-items: center; gap: 0.8vw; }
+  .q-badges { display: flex; align-items: center; gap: 1vw; }
+  .q-price {
+    background: linear-gradient(135deg, #f5c542, #d97706);
+    color: #0b0f1c; font-weight: 900; font-size: 3.0vh;
+    padding: 0.6vh 1.6vw; border-radius: 1.2vh;
+  }
+  .q-id {
+    font-family: monospace; font-size: 2.1vh; font-weight: 700;
+    color: var(--muted); background: rgba(255,255,255,0.07);
+    padding: 0.6vh 1vw; border-radius: 1vh;
+  }
+  .q-spec-banner {
+    padding: 1.2vh 1.6vw; border-radius: 1.4vh;
+    font-size: 2.3vh; font-weight: 800; display: flex; align-items: center; gap: 0.9vw;
+    border: 2px solid transparent;
+  }
+  .q-body {
+    font-size: 4.1vh; font-weight: 700; line-height: 1.32;
+    text-align: center; padding: 2vh 1vw; color: #ffffff;
+    min-height: 22vh; display: flex; align-items: center; justify-content: center;
+  }
+  .q-answer-box {
+    background: rgba(34,197,94,0.14); border: 2px solid rgba(34,197,94,0.55);
+    border-radius: 1.8vh; padding: 2.0vh 2.4vw; text-align: center;
+    animation: popIn 0.22s ease;
+  }
+  .q-answer-label { font-size: 1.7vh; text-transform: uppercase; letter-spacing: 0.12em; color: #86efac; font-weight: 800; margin-bottom: 0.6vh; }
+  .q-answer-text { font-size: 3.4vh; font-weight: 900; color: #ffffff; }
+  .q-fact { font-size: 1.95vh; color: #cbd5e1; margin-top: 0.8vh; line-height: 1.35; }
+
+  .timer-bar-wrap { width: 100%; height: 1.2vh; background: rgba(255,255,255,0.1); border-radius: 999px; overflow: hidden; }
+  .timer-bar-fill { height: 100%; background: linear-gradient(90deg, #22c55e, #f5c542, #ef4444); width: 100%; transition: width 0.25s linear; }
+  .q-footer { display: flex; align-items: center; justify-content: space-between; gap: 1vw; flex-wrap: wrap; }
+  .timer-num { font-family: monospace; font-size: 3.2vh; font-weight: 900; color: var(--gold); min-width: 6.5vw; }
+  .q-footer-btns { display: flex; gap: 1vw; flex-wrap: wrap; }
+  .q-footer-btns .btn { padding: 1.35vh 1.8vw; font-size: 2.1vh; }
+
+  /* Special Splash */
+  .spec-splash {
+    text-align: center; align-items: center; max-width: 68vw; padding: 5vh 4vw;
+  }
+  .spec-icon { font-size: 12vh; animation: bounce 0.6s ease; }
+  .spec-title { font-size: 5.2vh; font-weight: 900; }
+  .spec-desc { font-size: 2.7vh; color: #dbeafe; line-height: 1.4; max-width: 54vw; }
+  .spec-bonus { font-size: 4.2vh; font-weight: 900; color: var(--gold); }
+
+  /* Giant QR Modal */
+  .qr-modal {
+    max-width: 78vw; flex-direction: row; align-items: center; gap: 3.5vw; padding: 3.8vh 3.5vw;
+  }
+  .qr-giant-box {
+    background: #ffffff; padding: 2vh; border-radius: 2.2vh; flex-shrink: 0;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+  }
+  .qr-giant-box canvas { display: block; width: 46vh; height: 46vh; image-rendering: pixelated; }
+  .qr-info { display: flex; flex-direction: column; gap: 1.8vh; flex: 1; text-align: left; }
+  .qr-info h2 { font-size: 3.6vh; font-weight: 900; color: var(--gold); }
+  .qr-info p { font-size: 2.05vh; color: #cbd5e1; line-height: 1.4; }
+  .qr-url-preview {
+    font-family: monospace; font-size: 1.55vh; color: #93c5fd;
+    background: rgba(255,255,255,0.06); padding: 1.1vh 1.2vw;
+    border-radius: 1vh; word-break: break-all; border: 1px solid var(--border);
+  }
+  .qr-url-input {
+    width: 100%; background: #090e1d; border: 2px solid var(--border);
+    color: #fff; font-size: 1.9vh; padding: 1.1vh 1.2vw; border-radius: 1vh;
+  }
+  .qr-url-input:focus { border-color: var(--gold); outline: none; }
+
+  /* Footer hint bar */
+  .remote-hint {
+    margin-top: 1.3vh; display: flex; align-items: center; justify-content: center;
+    gap: 2.2vw; font-size: 1.6vh; color: var(--muted); flex-shrink: 0;
+  }
+  .kbd {
+    display: inline-block; background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 0.6vh; padding: 0.2vh 0.6vw; font-weight: 800; color: var(--text); margin-right: 0.4vw;
+  }
+
+  @keyframes popIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+  @keyframes bounce { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+</style>
+</head>
+<body>
+<div class="tv-shell">
+  <!-- === SCREEN 1: SETUP === -->
+  <div id="screen-setup" style="display:flex;flex-direction:column;height:100%;">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-badge">?</div>
+        <div>
+          <h1>Семейная Викторина</h1>
+          <small>22 категории · 220 вопросов · 3 раунда без повторов</small>
+        </div>
+      </div>
+      <div class="pill-row">
+        <button class="btn focusable" id="btn-sound" data-nav="setup-top-0">🔊 Звук: Вкл</button>
+        <button class="btn focusable" id="btn-reset-hist" data-nav="setup-top-1">🧹 Сброс истории</button>
+      </div>
+    </div>
+
+    <div class="setup-grid">
+      <div class="setup-left">
+        <div class="setup-controls">
+          <button class="btn focusable" id="btn-qcount" data-nav="setup-ctrl-0">Вопросов: 6</button>
+          <button class="btn focusable" id="btn-mult" data-nav="setup-ctrl-1">Множитель раундов: ×1/×2/×3</button>
+          <button class="btn focusable" id="btn-spec" data-nav="setup-ctrl-2">Спец-ячейки: Вкл</button>
+          <button class="btn accent focusable" id="btn-auto-pick" data-nav="setup-ctrl-3">🎲 Свежая подборка</button>
+        </div>
+
+        <div class="round-tabs">
+          <button class="btn active-tab focusable" id="tab-r0" data-nav="setup-rtab-0">Раунд 1 (5/5)</button>
+          <button class="btn focusable" id="tab-r1" data-nav="setup-rtab-1">Раунд 2 (5/5)</button>
+          <button class="btn focusable" id="tab-r2" data-nav="setup-rtab-2">Раунд 3 (5/5)</button>
+          <span class="round-hint" id="round-pick-hint">Выберите 5 категорий для Раунда 1</span>
+        </div>
+
+        <div class="cat-grid" id="setup-cat-grid"></div>
+      </div>
+
+      <div class="setup-right">
+        <div style="font-size:2.05vh;font-weight:800;color:var(--gold);">📱 Синхронизация с ведущим</div>
+        <div class="qr-box"><canvas id="qr-mini"></canvas></div>
+        <div class="seed-display" id="setup-seed">------</div>
+        <div class="sync-sub" id="setup-sync-mode">Отсканируйте телефоном для пульта ведущего</div>
+        <div class="stats-line" id="setup-hist-stat">Сыграно ранее: 0 из 220</div>
+        <div class="setup-actions">
+          <button class="btn focusable" id="btn-qr-big" data-nav="setup-side-0">🔍 QR на весь экран</button>
+          <button class="btn primary focusable" id="btn-start-game" data-nav="setup-side-1">▶ НАЧАТЬ ИГРУ</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="remote-hint">
+      <span><span class="kbd">▲ ▼ ◀ ▶</span>Выбор</span>
+      <span><span class="kbd">OK</span>Подтвердить</span>
+      <span><span class="kbd">Меню / Q</span>Крупный QR</span>
+      <span><span class="kbd">Назад</span>Выход</span>
+    </div>
+  </div>
+
+  <!-- === SCREEN 2: BOARD === -->
+  <div id="screen-board" class="hidden" style="display:flex;flex-direction:column;height:100%;">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-badge" id="board-round-badge">1</div>
+        <div>
+          <h1 id="board-title">Раунд 1 из 3</h1>
+          <small id="board-sub">Выберите категорию и стоимость вопроса</small>
+        </div>
+      </div>
+      <div class="pill-row">
+        <div class="pill gold">Код: <span id="board-seed">------</span></div>
+        <div class="pill" id="board-rem">Осталось: 30</div>
+        <button class="btn focusable" id="btn-board-qr" data-nav="board-top-0">📱 QR</button>
+        <button class="btn accent focusable" id="btn-next-round" data-nav="board-top-1">⏭ След. раунд</button>
+        <button class="btn focusable" id="btn-back-menu" data-nav="board-top-2">⚙️ Меню</button>
+      </div>
+    </div>
+
+    <div class="board-wrap" id="board-grid"></div>
+
+    <div class="remote-hint">
+      <span><span class="kbd">▲ ▼ ◀ ▶</span>По ячейкам</span>
+      <span><span class="kbd">OK</span>Открыть вопрос</span>
+      <span><span class="kbd">Меню / Q</span>Показать QR</span>
+      <span><span class="kbd">Назад</span>В меню</span>
+    </div>
+  </div>
+</div>
+
+<!-- === MODAL: SPECIAL SPLASH === -->
+<div id="modal-special" class="overlay hidden">
+  <div class="modal-card spec-splash">
+    <div class="spec-icon" id="sp-icon">🎁</div>
+    <div class="spec-title" id="sp-title">Халява!</div>
+    <div class="spec-desc" id="sp-desc"></div>
+    <div class="spec-bonus hidden" id="sp-bonus"></div>
+    <button class="btn primary focusable" id="btn-sp-ok" style="padding:1.6vh 3.5vw;font-size:2.4vh;">Продолжить</button>
+  </div>
+</div>
+
+<!-- === MODAL: QUESTION === -->
+<div id="modal-question" class="overlay hidden">
+  <div class="modal-card">
+    <div class="q-head">
+      <div class="q-cat" id="q-cat">🎬 Кино и сериалы</div>
+      <div class="q-badges">
+        <div class="q-id" id="q-id">#KIN-01</div>
+        <div class="q-price" id="q-price">300</div>
+      </div>
+    </div>
+    <div id="q-spec-banner" class="q-spec-banner hidden"></div>
+    <div class="q-body" id="q-text">Текст вопроса...</div>
+    <div id="q-answer-box" class="q-answer-box hidden">
+      <div class="q-answer-label">Правильный ответ</div>
+      <div class="q-answer-text" id="q-answer"></div>
+      <div class="q-fact" id="q-fact"></div>
+    </div>
+    <div class="timer-bar-wrap"><div class="timer-bar-fill" id="timer-fill"></div></div>
+    <div class="q-footer">
+      <div class="timer-num" id="timer-num">00:45</div>
+      <div class="q-footer-btns">
+        <button class="btn focusable" id="btn-q-timer">⏱ Пауза</button>
+        <button class="btn focusable" id="btn-q-reset">↺ Сброс</button>
+        <button class="btn accent focusable" id="btn-q-reveal">👁 Показать ответ</button>
+        <button class="btn primary focusable" id="btn-q-close">✓ Закрыть вопрос</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- === MODAL: GIANT QR === -->
+<div id="modal-qr" class="overlay hidden">
+  <div class="modal-card qr-modal">
+    <div class="qr-giant-box"><canvas id="qr-giant"></canvas></div>
+    <div class="qr-info">
+      <h2>Синхронизация с ведущим</h2>
+      <p>Наведите камеру телефона на QR-код: в мобильном «Пульте ведущего» откроются <strong>точно такие же 3 раунда, вопросы и секретные спец-ячейки</strong>.</p>
+      <div style="display:flex;align-items:center;gap:1vw;">
+        <span style="font-size:2vh;color:var(--muted);">Код партии:</span>
+        <span class="seed-display" id="qr-modal-seed">------</span>
+      </div>
+      <div class="qr-url-preview" id="qr-payload-preview"></div>
+      <div id="qr-custom-url-wrap" class="hidden">
+        <div style="font-size:1.6vh;color:var(--muted);margin-bottom:0.6vh;">Адрес пульта ведущего (GitHub Pages или свой):</div>
+        <input type="text" class="qr-url-input" id="qr-url-input" placeholder="https://username.github.io/repo/">
+      </div>
+      <div style="display:flex;gap:1vw;flex-wrap:wrap;margin-top:0.5vh;">
+        <button class="btn focusable" id="btn-qr-mode">Режим: Авто-ссылка</button>
+        <button class="btn focusable" id="btn-qr-editurl">✎ Свой URL</button>
+        <button class="btn primary focusable" id="btn-qr-close">✕ Закрыть (Назад)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- === MODAL: ROUND / FINISH === -->
+<div id="modal-round" class="overlay hidden">
+  <div class="modal-card spec-splash">
+    <div class="spec-icon" id="mr-icon">🏆</div>
+    <div class="spec-title" id="mr-title" style="color:var(--gold);">Раунд завершён!</div>
+    <div class="spec-desc" id="mr-desc"></div>
+    <div style="display:flex;gap:1.4vw;margin-top:1vh;">
+      <button class="btn primary focusable" id="btn-mr-next" style="padding:1.6vh 3vw;font-size:2.3vh;">Следующий раунд ▶</button>
+      <button class="btn focusable" id="btn-mr-menu" style="padding:1.6vh 2.4vw;font-size:2.2vh;">В главное меню</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const QUIZ_DATA = [{"id":"KIN","icon":"🎬","name":"Кино и сериалы","questions":[{"id":"KIN-01","q":"В какой знаменитой советской комедии герой произносит фразу: «Наши люди в булочную на такси не ездят»?","a":"«Бриллиантовая рука»","h1":"Режиссёр — Леонид Гайдай, в главной роли Юрий Никулин.","h2":"Фразу говорит управдом Варвара Сергеевна Плющ.","f":"Нонна Мордюкова, сыгравшая управдома, изначально стеснялась этой комичной роли, но фраза стала народной."},{"id":"KIN-02","q":"Как называется вымышленная планета из фильма «Аватар» Джеймса Кэмерона?","a":"Пандора","h1":"Название совпадает с именем героини древнегреческого мифа.","h2":"У неё ещё был знаменитый «ящик» со всеми бедами.","f":"В фильме Пандора на самом деле не планета, а спутник газового гиганта Полифема."},{"id":"KIN-03","q":"Какой предмет в фильме «Начало» Кристофера Нолана использует главный герой Кобб, чтобы отличить сон от реальности?","a":"Металлический волчок (тотем)","h1":"Его нужно запустить рукой на ровной поверхности.","h2":"Во сне он крутится бесконечно и не падает.","f":"В финальной сцене камера обрывается до того, как волчок падает, оставляя финал открытым уже много лет."},{"id":"KIN-04","q":"Сколько серий было в оригинальном советском телефильме «Семнадцать мгновений весны»?","a":"12 серий","h1":"Их меньше, чем указано в названии фильма.","h2":"Ровно столько же, сколько месяцев в году.","f":"Премьера в 1973 году так приковала зрителей к экранам, что во время показа резко падала уличная преступность и росло потребление воды в перерывах."},{"id":"KIN-05","q":"Какой актёр озвучил волка в легендарном мультфильме «Жил-был пёс»?","a":"Армен Джигарханян","h1":"Один из самых снимаемых актёров советского и российского кино.","h2":"Его хрипловатый голос звучит в фразе «Щас спою!».","f":"Изначально волк был нарисован иначе, но когда Джигарханян пришёл на озвучку, аниматоры перерисовали морду волка, сделав её похожей на актёра."},{"id":"KIN-06","q":"Какой фильм стал первым в истории неанглоязычным победителем премии «Оскар» в номинации «Лучший фильм»?","a":"«Паразиты» (Южная Корея, 2019)","h1":"Это социальный триллер из Азии режиссёра Пон Чжун Хо.","h2":"Речь идёт о бедной семье, устроившейся работать в богатый особняк.","f":"Всего на церемонии 2020 года картина взяла 4 статуэтки, включая лучшую режиссуру и оригинальный сценарий."},{"id":"KIN-07","q":"Какая культовая песня группы «Би-2» звучит в фильме «Брат-2» во время решающей сцены Данилы Багрова в чикагском клубе «Метро»?","a":"«Полковнику никто не пишет»","h1":"Эта песня сразу сделала группу всероссийски знаменитой в 2000 году.","h2":"В названии упоминается воинское звание и переписка.","f":"Саундтрек к «Брату-2» стал одним из самых продаваемых музыкальных сборников в России начала 2000-х."},{"id":"KIN-08","q":"В фильме «Иван Васильевич меняет профессию» звучит песня «Звенит январская вьюга». Кто исполнил её в итоговой версии фильма, хотя сначала записала София Ротару?","a":"Нина Бродская","h1":"Её голос мы слышим в «Любовь-кольцо» и «Август».","h2":"Гайдаю показалось, что вариант Ротару звучит слишком серьёзно и драматично.","f":"Запись Нины Бродской оказалась более лёгкой и игривой, идеально совпав с образом Натальи Селезнёвой."},{"id":"KIN-09","q":"Какой знаменитый киноприём Альфред Хичкок впервые масштабно применил в фильме «Головокружение» (1958), одновременно наезжая камерой и отдаляя зум?","a":"Долли-зум (эффект Вертиго / транстрав)","h1":"Сегодня его часто используют в хоррорах и драмах, чтобы показать шок героя.","h2":"Второе название приёма совпадает с оригинальным английским названием фильма.","f":"Эффект придумал оператор Ирмин Робертс, чтобы зритель физически ощутил боязнь высоты главного героя."},{"id":"KIN-10","q":"В фильме Андрея Тарковского «Сталкер» почти вся лента была переснята заново из-за брака проявки на «Мосфильме». На плёнку какой американской компании снимали первую, погибшую версию?","a":"Kodak","h1":"Этот бренд десятилетиями был синонимом фотографии.","h2":"Начинается на букву К, жёлто-красный логотип.","f":"Лаборанты проявили редкую импортную плёнку по советской технологии, из-за чего километры отснятого материала стали почти полностью чёрными."}]},{"id":"MUS","icon":"🎵","name":"Музыка поколений","questions":[{"id":"MUS-01","q":"Сколько струн у классической испанской гитары?","a":"6 струн","h1":"У русской семиструнной на одну больше.","h2":"Чётное число меньше восьми.","f":"Современный шестиструнный строй ми-си-соль-ре-ля-ми закрепился в конце XVIII века."},{"id":"MUS-02","q":"Какая легендарная британская рок-группа записала хит «Bohemian Rhapsody»?","a":"Queen","h1":"Солистом был Фредди Меркьюри.","h2":"Название переводится с английского как «Королева».","f":"Композиция длилась почти 6 минут — радиостанции отказывались ставить её в эфир, пока диджей Кенни Эверетт не прокрутил её 14 раз за выходные."},{"id":"MUS-03","q":"Из какого города родом группа «Кино» и Виктор Цой?","a":"Ленинград (Санкт-Петербург)","h1":"Там же работал знаменитый рок-клуб на улице Рубинштейна.","h2":"Котельная «Камчатка» находится именно там.","f":"В котельной «Камчатка» Цой работал кочегаром, чтобы не попасть под советскую статью о тунеядстве."},{"id":"MUS-04","q":"Какой знаменитый рэпер вырос в Детройте и снялся в полубиографическом фильме «8 миля»?","a":"Эминем (Маршалл Мэтерс)","h1":"Его альтер-эго зовут Slim Shady.","h2":"Главная песня фильма — «Lose Yourself» — получила «Оскар».","f":"Эминем стал первым рэп-исполнителем в истории, получившим премию «Оскар» за лучшую песню."},{"id":"MUS-05","q":"Какой композитор, несмотря на прогрессирующую глухоту, написал знаменитую Девятую симфонию с «Одой к радости»?","a":"Людвиг ван Бетховен","h1":"Немецкий классик, автор «Лунной сонаты».","h2":"На премьере в Вене он дирижировал, не слыша аплодисментов за спиной.","f":"Чтобы почувствовать вибрацию звука, Бетховен отпиливал ножки у рояля и прикладывал к нему деревянную палочку, зажатую зубами."},{"id":"MUS-06","q":"Какой альбом Майкла Джексона 1982 года до сих пор остаётся самым продаваемым студийным альбомом в истории музыки?","a":"Thriller","h1":"На одноимённую песню сняли 14-минутный клип с зомби.","h2":"Название совпадает с популярным киножанром.","f":"Продюсером альбома выступил Куинси Джонс, а семь из девяти песен альбома попали в топ-10 чарта Billboard."},{"id":"MUS-07","q":"На каком музыкальном инструменте играет знаменитый Шерлок Холмс в книгах Конан Дойла и советском фильме?","a":"На скрипке","h1":"Это смычковый инструмент.","h2":"Холмс особенно ценил инструмент работы Страдивари.","f":"Сам Василий Ливанов играть на скрипке не умел, поэтому движения смычка он репетировал под руководством профессионального музыканта."},{"id":"MUS-08","q":"Какая российская поп-группа в 1988 году буквально взорвала страну песней «Белые розы», хотя участники были воспитанниками оренбургского интерната?","a":"«Ласковый май»","h1":"Солист — Юрий Шатунов.","h2":"Композитор Сергей Кузнецов написал хит за один вечер.","f":"На пике популярности по стране одновременно гастролировали несколько «двойников» состава под фонограмму."},{"id":"MUS-09","q":"Какую песню американской группы Nirvana Курт Кобейн назвал по надписи на стене, вдохновлённой названием женского дезодоранта?","a":"Smells Like Teen Spirit","h1":"Это главный гимн гранжа 1991 года.","h2":"В переводе название означает «Пахнет духом юности».","f":"Подруга Кобейна Кэтлин Ханна написала «Kurt smells like Teen Spirit», имея в виду дезодорант его девушки, но Курт не знал о марке и счёл фразу бунтарским лозунгом."},{"id":"MUS-10","q":"Как называется электронный музыкальный инструмент, изобретённый в 1920 году в Петрограде, на котором играют, вообще не касаясь его руками?","a":"Терменвокс","h1":"Назван по фамилии русского физика-изобретателя.","h2":"Музыкант меняет высоту и громкость звука, двигая ладонями возле двух металлических антенн.","f":"Лев Термен демонстрировал инструмент самому Ленину, а позже звуки терменвокса стали визитной карточкой голливудской фантастики 1950-х."}]},{"id":"GEO","icon":"🌍","name":"Вокруг света","questions":[{"id":"GEO-01","q":"Какой океан является самым большим и самым глубоким на Земле?","a":"Тихий океан","h1":"В нём находится Марианская впадина.","h2":"Магеллан назвал его так, потому что за время плавания не попал ни в один шторм.","f":"Тихий океан занимает почти треть всей поверхности планеты — больше, чем вся суша Земли вместе взятая."},{"id":"GEO-02","q":"Столицей какого государства является город Канберра?","a":"Австралия","h1":"Многие ошибочно называют Сидней или Мельбурн.","h2":"Это целый материк-страна в Южном полушарии.","f":"Канберру построили специально в 1913 году как компромисс в вечном споре между Сиднеем и Мельбурном."},{"id":"GEO-03","q":"Какое озеро в России является самым глубоким в мире?","a":"Байкал","h1":"Оно находится в Восточной Сибири.","h2":"В нём сосредоточено около 20% мировых запасов пресной озёрной воды.","f":"Максимальная глубина Байкала — 1642 метра, а единственная вытекающая из него река — Ангара."},{"id":"GEO-04","q":"Через какой город проходит знаменитый Босфорский пролив, разделяющий Европу и Азию?","a":"Стамбул","h1":"Крупнейший город Турции (но не её столица).","h2":"В древности назывался Константинополь.","f":"Стамбул — единственный мегаполис мира, расположенный сразу в двух частях света."},{"id":"GEO-05","q":"Какая страна имеет самую длинную береговую линию в мире?","a":"Канада","h1":"Она находится в Северной Америке.","h2":"Огромную длину дают тысячи северных островов и заливов.","f":"Длина береговой линии Канады превышает 202 тысячи километров — это пять экваторов Земли."},{"id":"GEO-06","q":"Какая пустыня является самой сухой неполярной пустыней на планете, где в некоторых районах дождь не выпадал столетиями?","a":"Атакама","h1":"Она расположена в Южной Америке, главным образом в Чили.","h2":"Из-за сухости и чистого неба там стоят крупнейшие в мире телескопы.","f":"NASA регулярно испытывает в Атакаме прототипы марсоходов, поскольку её почва максимально близка к марсианской."},{"id":"GEO-07","q":"Сколько часовых зон (поясов) официально действует на территории Российской Федерации?","a":"11 часовых зон","h1":"От Калининграда (МСК−1) до Камчатки и Чукотки (МСК+9).","h2":"Чуть больше десяти.","f":"Когда в Калининграде 12 часов дня, в Петропавловске-Камчатском уже 10 часов вечера."},{"id":"GEO-08","q":"В какой стране находится знаменитый древний город инков Мачу-Пикчу?","a":"Перу","h1":"Страна расположена в Андах в Южной Америке.","h2":"Её столица — Лима.","f":"Мачу-Пикчу лежит на высоте 2430 метров; испанские конкистадоры так и не нашли его, и город открыли миру лишь в 1911 году."},{"id":"GEO-09","q":"Какое государство мира имеет наибольшее количество официальных столиц (сразу три — административную, законодательную и судебную)?","a":"ЮАР (Южно-Африканская Республика)","h1":"Находится на самом юге Африки.","h2":"Три города: Претория, Кейптаун и Блумфонтейн.","f":"Такое разделение придумали в 1910 году при объединении провинций, чтобы ни один регион не получил абсолютной власти."},{"id":"GEO-10","q":"Какое единственное в мире море не имеет сухопутных берегов — его границы образуют только океанские течения?","a":"Саргассово море","h1":"Оно расположено в Атлантическом океане рядом с Бермудским треугольником.","h2":"Названо в честь плавающих бурых водорослей.","f":"Сюда за тысячи километров приплывают на нерест речные угри из Европы и Северной Америки."}]},{"id":"SCI","icon":"🧪","name":"Наука и космос","questions":[{"id":"SCI-01","q":"Какая планета Солнечной системы ближе всего расположена к Солнцу?","a":"Меркурий","h1":"Она самая маленькая из восьми больших планет.","h2":"Названа в честь быстроногого римского бога торговли.","f":"Несмотря на близость к Солнцу, Меркурий не самая горячая планета: из-за плотной атмосферы Венера горячее."},{"id":"SCI-02","q":"Какой газ составляет около 78% земной атмосферы?","a":"Азот","h1":"Многие по ошибке отвечают «кислород», но его только 21%.","h2":"В таблице Менделеева обозначается буквой N.","f":"Название «азот» в переводе с греческого означает «безжизненный», хотя он входит в состав всех белков и ДНК."},{"id":"SCI-03","q":"Сколько костей примерно в скелете взрослого человека (с точностью ±5)?","a":"206 костей","h1":"Чуть больше двухсот.","h2":"У новорождённого их около 270, но с возрастом многие срастаются.","f":"Самая длинная кость — бедренная, а самая маленькая — стремечко в среднем ухе размером около 3 миллиметров."},{"id":"SCI-04","q":"Какой металл является единственным жидким при обычной комнатной температуре?","a":"Ртуть","h1":"Раньше её использовали в медицинских градусниках.","h2":"В таблице Менделеева обозначается Hg.","f":"При температуре ниже −38,8 °C ртуть замерзает и превращается в твёрдый ковкий металл, похожий на олово."},{"id":"SCI-05","q":"За сколько примерно минут свет от Солнца долетает до Земли?","a":"За 8 минут (8 минут 20 секунд)","h1":"Меньше десяти минут.","h2":"Расстояние около 150 млн км при скорости 300 000 км/с.","f":"Это значит, что мы всегда видим Солнце таким, каким оно было восемь минут назад."},{"id":"SCI-06","q":"Кто стал первым человеком в истории, вышедшим в открытый космос за пределы космического корабля?","a":"Алексей Леонов","h1":"Это произошло 18 марта 1965 года с корабля «Восход-2».","h2":"Его напарником по экипажу был Павел Беляев.","f":"Из-за разницы давлений скафандр раздулся, и Леонов смог вернуться в шлюз только после того, как стравил часть давления и вошёл головой вперёд вопреки инструкции."},{"id":"SCI-07","q":"Какая планета Солнечной системы вращается вокруг своей оси в обратную сторону по сравнению с большинством других планет, так что Солнце там встаёт на западе?","a":"Венера (также Уран «лежит на боку»)","h1":"Вторая планета от Солнца.","h2":"Названа в честь богини любви.","f":"Сутки на Венере длятся дольше её собственного года: один оборот вокруг оси занимает 243 земных дня, а вокруг Солнца — 225."},{"id":"SCI-08","q":"Какую единственную букву русского или латинского алфавита невозможно встретить в символах химических элементов таблицы Менделеева?","a":"Буква J (в латинских символах)","h1":"Речь о международной латинской записи элементов.","h2":"В английском с неё начинаются слова «июнь» и «июль».","f":"А вот буква Q встречается лишь во временных систематических названиях сверхтяжёлых элементов, но не в постоянных символах (J нет вообще нигде)."},{"id":"SCI-09","q":"Какую температуру называют абсолютным нулём по шкале Цельсия (с точностью до градуса)?","a":"−273 °C (−273,15 °C)","h1":"Это 0 Кельвинов — предел холода во Вселенной.","h2":"Между −270 и −280 градусами.","f":"По законам термодинамики достичь абсолютного нуля в точности невозможно, но в лабораториях уже охлаждали атомы до миллиардных долей градуса выше него."},{"id":"SCI-10","q":"Как называется феномен квантовой механики, из-за которого фотоэффект в 1921 году принёс Альберту Эйнштейну Нобелевскую премию (а вовсе не теория относительности)?","a":"Закон фотоэлектрического эффекта (квантовая природа света / фотоны)","h1":"Свет выбивает электроны из металла порциями — квантами.","h2":"Именно это явление сегодня лежит в основе солнечных батарей.","f":"Нобелевский комитет тогда счёл теорию относительности слишком спорной, поэтому наградил Эйнштейна за объяснение фотоэффекта."}]},{"id":"HIS","icon":"📜","name":"Машина времени","questions":[{"id":"HIS-01","q":"В каком году Юрий Гагарин совершил первый полёт человека в космос?","a":"1961 год (12 апреля)","h1":"Начало 1960-х годов.","h2":"Через 16 лет после окончания Великой Отечественной войны.","f":"Полёт вокруг Земли длился ровно 108 минут, после чего Гагарин катапультировался и приземлился на парашюте в Саратовской области."},{"id":"HIS-02","q":"Какой российский император основал Санкт-Петербург в 1703 году?","a":"Пётр I (Пётр Великий)","h1":"Первый император Всероссийский.","h2":"Прорубил «окно в Европу».","f":"Строительство города началось с закладки Петропавловской крепости на Заячьем острове 16 (27) мая 1703 года."},{"id":"HIS-03","q":"Как назывался знаменитый британский лайнер, затонувший в Атлантике в апреле 1912 года после столкновения с айсбергом?","a":"«Титаник»","h1":"В 1997 году о нём сняли культовый фильм с ДиКаприо.","h2":"Считался «непотопляемым».","f":"Обломки «Титаника» нашли на глубине 3750 метров только спустя 73 года — в 1985 году."},{"id":"HIS-04","q":"Какой знаменитый древнеримский полководец, перейдя реку Рубикон, произнёс: «Жребий брошен»?","a":"Гай Юлий Цезарь","h1":"В его честь назван месяц июль.","h2":"Его убили заговорщики в сенате в 44 году до н. э.","f":"Переход через маленькую речку Рубикон с войском считался объявлением гражданской войны Риму."},{"id":"HIS-05","q":"В каком году в СССР прошла летняя Олимпиада в Москве с талисманом Олимпийским Мишкой?","a":"1980 год","h1":"Последний год 1970-х уже прошёл — круглая дата.","h2":"Олимпиада-80.","f":"Мишку на закрытии Игр запустили в небо на воздушных шарах, а позже он приземлился на Воробьёвых горах."},{"id":"HIS-06","q":"Какая европейская держава подарила США Статую Свободы в 1886 году?","a":"Франция","h1":"Стальной каркас внутри статуи проектировал Гюстав Эйфель.","h2":"Подарок к столетию независимости США.","f":"Изначально статуя была медно-коричневого цвета и позеленела только за следующие 20–30 лет из-за окисления меди."},{"id":"HIS-07","q":"Кто возглавил первое в истории кругосветное плавание в 1519 году (хотя сам погиб на Филиппинах, и экспедицию завершил Элькано)?","a":"Фернан Магеллан","h1":"В его честь назван пролив на юге Южной Америки.","h2":"Португалец на службе у испанского короля.","f":"Из пяти кораблей и примерно 265 моряков домой в Испанию спустя три года вернулся лишь один корабль «Виктория» с 18 выжившими."},{"id":"HIS-08","q":"Сколько лет на самом деле длилась Столетняя война между Англией и Францией?","a":"116 лет (1337–1453)","h1":"Больше ста лет.","h2":"Между 110 и 120 годами.","f":"Война не шла непрерывно — это была серия конфликтов с долгими перемириями, а название «Столетняя» историки придумали только в XIX веке."},{"id":"HIS-09","q":"Какая древняя цивилизация построила знаменитую Александрийскую библиотеку и Александрийский маяк?","a":"Эллинистический Египет (династия Птолемеев)","h1":"Город основал Александр Македонский в дельте Нила.","h2":"Страна пирамид, но в греческий период её истории.","f":"Александрийский маяк на острове Фарос был выше 100 метров и простоял почти полторы тысячи лет до серии землетрясений."},{"id":"HIS-10","q":"Какое государство в 1867 году продало Аляску Соединённым Штатам, и какая сумма была указана в договоре?","a":"Российская империя за 7,2 миллиона долларов золотом","h1":"Сделку одобрил император Александр II.","h2":"Сумма чуть больше 7 миллионов долларов — примерно по 2 цента за акр.","f":"В то время американская пресса высмеивала покупку, называя Аляску «холодильником Сьюарда», пока там не нашли золото и нефть."}]},{"id":"FOD","icon":"🍳","name":"Вкусный вопрос","questions":[{"id":"FOD-01","q":"Из какого овоща традиционно готовят главный ингредиент итальянского соуса маринара и кетчупа?","a":"Из помидоров (томатов)","h1":"С ботанической точки зрения это ягода.","h2":"Красный, сочный, родом из Южной Америки.","f":"В Европе помидоры долго считали ядовитыми декоративными растениями и называли «золотыми яблоками»."},{"id":"FOD-02","q":"Какая страна считается родиной круассана, хотя его «прадедушка» кипферль появился в Австрии?","a":"Франция (или Австрия — засчитываем оба точных ответа)","h1":"Его едят на завтрак с кофе с видом на Эйфелеву башню.","h2":"Австрийский пекарь Август Цанг открыл венскую пекарню в Париже в 1839 году.","f":"Слоёное дрожжевое тесто на сливочном масле круассану придали именно французские пекари в начале XX века."},{"id":"FOD-03","q":"Из какой крупы варят классический узбекский плов?","a":"Из риса","h1":"В Узбекистане особенно ценят сорта девзира и лазер.","h2":"Белое или красноватое зерно, которое не должно превратиться в кашу.","f":"В 2016 году узбекский и таджикский плов официально внесли в список нематериального культурного наследия ЮНЕСКО."},{"id":"FOD-04","q":"Какая пряность считается самой дорогой в мире по весу?","a":"Шафран","h1":"Это высушенные рыльца цветков крокуса.","h2":"Окрашивает рис и выпечку в насыщенный золотистый цвет.","f":"Чтобы собрать всего 1 килограмм шафрана, нужно вручную обработать около 150 тысяч цветков."},{"id":"FOD-05","q":"Какой продукт является основой японского соуса васаби в оригинальном рецепте?","a":"Корневище растения васаби (японский хрен)","h1":"Родственник обычного хрена и горчицы.","h2":"В ресторанах за пределами Японии его чаще всего заменяют подкрашенным обычным хреном.","f":"Настоящий васаби растёт только в проточной холодной горной воде, а натирают его прямо перед подачей на тёрке из кожи акулы."},{"id":"FOD-06","q":"Какой единственный натуральный продукт питания при правильном хранении практически никогда не портится и остаётся съедобным даже спустя тысячи лет?","a":"Мёд","h1":"Его производят пчёлы.","h2":"Низкая влажность и высокая кислотность не дают бактериям размножаться.","f":"Археологи находили запечатанные горшки с мёдом в древнеегипетских гробницах возрастом более 3000 лет — он всё ещё был пригоден в пищу."},{"id":"FOD-07","q":"Какой сорт сыра обязательно используется в классическом итальянском десерте тирамису?","a":"Маскарпоне","h1":"Это мягкий сливочный сыр из региона Ломбардия.","h2":"По консистенции напоминает очень густой крем.","f":"Само название «тирамису» буквально переводится с итальянского как «подними меня вверх» или «взбодри меня» — из-за кофе и какао."},{"id":"FOD-08","q":"Что объединяет арахис, горох и фасоль с точки зрения ботаники?","a":"Все они относятся к семейству бобовых (арахис — не орех)","h1":"Один из них мы привыкли считать орехом.","h2":"Они созревают в стручках, причём арахис зарывает свои стручки в землю.","f":"Из-за этого способа созревания арахис по-русски также называют «земляным орехом»."},{"id":"FOD-09","q":"Какой знаменитый салат в 1860-х годах в московском ресторане «Эрмитаж» придумал шеф-повар французского происхождения, а в оригинале там были рябчики, раковые шейки и каперсы?","a":"Салат «Оливье»","h1":"Без него трудно представить советский и российский Новый год.","h2":"Носит фамилию своего создателя — Люсьена Оливье.","f":"В советское время рябчиков заменили варёной колбасой, а каперсы — зелёным горошком, и появился привычный всем вариант."},{"id":"FOD-10","q":"Какое вещество придаёт остроту перцу чили, и по какой шкале измеряют его жгучесть?","a":"Капсаицин; шкала Сковилла","h1":"Вещество обманывает тепловые рецепторы языка.","h2":"Шкала названа по фамилии американского химика Уилбура Сковилла.","f":"Запивать острый перец водой бесполезно — капсаицин не растворяется в воде, зато отлично смывается молоком благодаря белку казеину."}]},{"id":"CAR","icon":"🚗","name":"Авто и техника","questions":[{"id":"CAR-01","q":"Сколько колец изображено на эмблеме немецкой автомобильной марки Audi?","a":"4 кольца","h1":"Каждое кольцо символизирует одну из четырёх объединившихся фирм.","h2":"На одно меньше, чем на олимпийском флаге.","f":"В 1932 году в союз Auto Union вошли Audi, DKW, Horch и Wanderer — отсюда и четыре переплетённых кольца."},{"id":"CAR-02","q":"Какая советская легковая машина получила в народе прозвище «Копейка»?","a":"ВАЗ-2101 («Жигули»)","h1":"Выпускалась на Волжском автозаводе в Тольятти с 1970 года.","h2":"Прототипом послужил итальянский Fiat 124.","f":"Для советских дорог конструкторы внесли в итальянский прототип более 800 изменений: усилили подвеску, кузов и перенесли распредвал вверх."},{"id":"CAR-03","q":"Для чего в автомобиле с двигателем внутреннего сгорания нужен термостат?","a":"Регулировать циркуляцию охлаждающей жидкости (малый и большой круг), поддерживая рабочую температуру двигателя","h1":"Без него мотор зимой будет греться вечность или закипит в пробке.","h2":"При нагреве он открывает путь антифризу в основной радиатор.","f":"Если термостат заклинило в открытом положении, печка на трассе дует еле тёплым, а стрелка температуры падает."},{"id":"CAR-04","q":"Какой легендарный спортивный автомобиль Porsche с 1963 года сохраняет узнаваемый силуэт и заднемоторную компоновку?","a":"Porsche 911","h1":"Трёхзначный цифровой индекс, совпадающий с американским номером спасения.","h2":"Изначально модель хотели назвать 901, но против выступил Peugeot.","f":"Peugeot владела правами на трёхзначные индексы с нулём посередине, поэтому немцы просто заменили ноль на единицу."},{"id":"CAR-05","q":"Какой знаменитый сверхзвуковой пассажирский самолёт СССР впервые поднялся в небо на два месяца раньше англо-французского «Конкорда»?","a":"Ту-144","h1":"Разработан в КБ Туполева.","h2":"У него характерный отклоняемый вниз нос для обзора при посадке.","f":"Ту-144 совершил первый полёт 31 декабря 1968 года и стал первым в мире пассажирским лайнером, преодолевшим звуковой барьер."},{"id":"CAR-06","q":"Что означает аббревиатура ABS в современном автомобиле?","a":"Антиблокировочная система тормозов (Anti-lock Braking System)","h1":"При резком торможении педаль начинает характерно «бить» в ногу.","h2":"Позволяет объехать препятствие, не уходя в неуправляемый юз.","f":"Впервые электронную четырёхканальную ABS серийно внедрили на Mercedes-Benz S-класса (W116) в 1978 году."},{"id":"CAR-07","q":"Какая знаменитая итальянская марка суперкаров изначально начинала с производства тракторов?","a":"Lamborghini","h1":"На её логотипе изображён золотой разъярённый бык.","h2":"Основатель Ферруччо поспорил с Энцо Феррари о качестве сцепления.","f":"Легенда гласит, что Энцо Феррари сказал Ферруччо заниматься тракторами, после чего тот за год создал собственный гран-турер 350 GT."},{"id":"CAR-08","q":"Какой немецкий спорткар 1954 года прославился дверями, открывающимися вверх, за что получил прозвище «Крыло чайки»?","a":"Mercedes-Benz 300 SL","h1":"Легендарная модель с трубчатым пространственным каркасом.","h2":"Обычные двери сделать не смогли из-за очень высоких боковых порогов рамы.","f":"300 SL также стал первым в мире серийным автомобилем с непосредственным впрыском бензина."},{"id":"CAR-09","q":"Какой тип двигателя внутреннего сгорания, прославившийся на спорткарах Mazda RX-7 и RX-8, использует треугольный ротор вместо обычных поршней?","a":"Роторно-поршневой двигатель Ванкеля","h1":"Назван по фамилии немецкого инженера Феликса Ванкеля.","h2":"Очень компактный и высокооборотистый, но требовательный к маслу и ресурсу апексов.","f":"В СССР такие двигатели тоже серийно ставили мелкими партиями на спецверсии «Жигулей» и «Самар» для милиции и КГБ."},{"id":"CAR-10","q":"Зачем в современных автомобилях с автоматической коробкой передач или старых суперкарах Ferrari использовалась открытая металлическая «гребёнка» (gated shifter) на кулисе МКПП?","a":"Для жёсткой механической фиксации и безошибочного попадания в нужную передачу (исключает промах мимо паза)","h1":"У рычага переключения видны чёткие прорези в алюминиевой пластине.","h2":"При переключении раздаётся культовый металлический «клац».","f":"В старых суперкарах тяги к коробке были длинными, и фрезерованная решётка физически не давала случайно воткнуть вторую вместо четвёртой на высокой скорости."}]},{"id":"DIG","icon":"📱","name":"Цифровой мир","questions":[{"id":"DIG-01","q":"Как называется популярная компьютерная игра-песочница, где весь мир состоит из кубических блоков?","a":"Minecraft","h1":"Её придумал шведский программист Маркус Перссон (Notch).","h2":"Там есть криперы, алмазы и режим выживания.","f":"Minecraft — самая продаваемая видеоигра в истории, разошедшаяся тиражом более 300 миллионов копий."},{"id":"DIG-02","q":"Сколько мегабайт в одном гигабайте в двоичной системе исчисления (как считает операционная система)?","a":"1024 мегабайта","h1":"Это два в десятой степени.","h2":"Чуть больше тысячи.","f":"Производители дисков считают гигабайт как ровно 1000 МБ, поэтому новый диск на 1 ТБ в Windows показывает около 931 ГБ."},{"id":"DIG-03","q":"В каком году Стив Джобс представил самый первый iPhone?","a":"2007 год","h1":"Это было почти двадцать лет назад.","h2":"Он назвал его одновременно iPod, телефоном и интернет-коммуникатором.","f":"Во время легендарной презентации 9 января 2007 года на сцене использовали несколько прототипов, потому что один iPhone не выдерживал всю демонстрацию без перезагрузки."},{"id":"DIG-04","q":"Что означает знаменитая ошибка веб-страницы с кодом «404»?","a":"Страница не найдена (Not Found)","h1":"Самый известный код ответа HTTP.","h2":"Сервер работает, но запрошенного файла по этому адресу нет.","f":"Вопреки городскому мифу, код 404 никак не связан с номером комнаты в ЦЕРНе — это просто четвёртая ошибка клиентской группы 4xx."},{"id":"DIG-05","q":"Какая компания создала серию игр про карманных монстров Pokémon?","a":"Game Freak / Nintendo (The Pokémon Company)","h1":"Японский гигант индустрии игр, автор Марио и Зельды.","h2":"Самый узнаваемый персонаж — жёлтый электрический Пикачу.","f":"Идея пришла Сатоси Тадзири из его детского увлечения ловлей и коллекционированием насекомых в пригороде Токио."},{"id":"DIG-06","q":"Какое животное изображено на логотипе операционной системы Linux?","a":"Пингвин (его зовут Tux)","h1":"Нелетающая птица из Антарктиды.","h2":"Выбор Линуса Торвальдса — в детстве его слегка укусил пингвин в зоопарке.","f":"Официальный слоган образа, предложенный Торвальдсом: «сытый и довольный пингвин, который только что поел селёдки»."},{"id":"DIG-07","q":"Как называется технология в современных 3D-играх и рендеринге, которая в реальном времени просчитывает физически точные отражения, тени и преломления света?","a":"Трассировка лучей (Ray Tracing)","h1":"Именно ей посвящена аббревиатура RTX в видеокартах NVIDIA.","h2":"Буквально переводится как «прослеживание лучей».","f":"Алгоритм трассировки лучей придумали ещё в конце 1960-х, но мощности для работы в реальном времени появились лишь полвека спустя."},{"id":"DIG-08","q":"Какое слово было отправлено в самом первом сообщении через предшественника интернета ARPANET в 1969 году (хотя система зависла после двух букв)?","a":"LOGIN (успели передать только «LO»)","h1":"Это слово мы каждый день вводим при входе на сайты.","h2":"В результате первое сообщение в истории интернета вышло похожим на «Привет» по-английски («Lo»).","f":"Через час инженеры перезагрузили компьютер в Стэнфорде и всё-таки смогли передать слово LOGIN целиком."},{"id":"DIG-09","q":"Что означает аббревиатура QR в названии QR-кода?","a":"Quick Response («быстрый отклик»)","h1":"Изобретён в Японии в 1994 году для отслеживания автозапчастей на заводах Toyota.","h2":"Два английских слова: «быстрый» и «ответ/отклик».","f":"Три больших квадрата по углам нужны, чтобы сканер мгновенно определял ориентацию кода под любым углом поворота."},{"id":"DIG-10","q":"Почему стандартная клавиатурная раскладка QWERTY получила именно такое расположение клавиш в XIX веке?","a":"Чтобы замедлить печать на механических пишущих машинках и разнести часто встречающиеся вместе буквы, предотвращая сцепление рычагов","h1":"Это придумал Кристофер Шоулз в 1870-х годах.","h2":"Когда машинистка печатала быстро, металлические молоточки с литерами застревали друг за друга.","f":"Слово TYPEWRITER («пишущая машинка») можно целиком набрать только в верхнем буквенном ряду QWERTY — продавцы использовали это для демонстрации скорости."}]},{"id":"LIT","icon":"📚","name":"Книги и слова","questions":[{"id":"LIT-01","q":"Кто написал знаменитую сказку в стихах «Сказка о рыбаке и рыбке»?","a":"Александр Сергеевич Пушкин","h1":"«Солнце русской поэзии».","h2":"Там старуха осталась у разбитого корыта.","f":"Сюжет восходит к померанской народной сказке братьев Гримм «О рыбаке и его жене», где вместо золотой рыбки была камбала."},{"id":"LIT-02","q":"Как звали огромного чёрного кота-оборотня из свиты Воланда в романе «Мастер и Маргарита»?","a":"Бегемот","h1":"Имя совпадает с названием крупного африканского животного.","h2":"Он любил примус, шахматы и «не шалил, никого не трогал».","f":"Прототипом повадок Бегемота стал домашний кот Михаила Булгакова по кличке Флюшка."},{"id":"LIT-03","q":"Из какого языка в русский пришло слово «бутерброд» и как оно буквально переводится?","a":"Из немецкого: «масло и хлеб» (Butter + Brot)","h1":"Европейский язык, на котором говорят в Германии и Австрии.","h2":"Два простых продукта, с которых начинается любой завтрак.","f":"Интересно, что сами немцы бутербродом с колбасой или сыром называют чаще Belegtes Brot, а Butterbrot — это именно хлеб с маслом."},{"id":"LIT-04","q":"Сколько томов в классическом романе-эпопее Льва Толстого «Война и мир»?","a":"4 тома (плюс эпилог)","h1":"Столько же, сколько времён года.","h2":"В школьной библиотеке его обычно выдают двумя толстыми книгами по два тома.","f":"Жена писателя Софья Андреевна переписывала черновики «Войны и мира» от руки семь раз, разбирая тяжелейший почерк Толстого."},{"id":"LIT-05","q":"Кто написал серию книг о мальчике-волшебнике Гарри Поттере?","a":"Джоан Роулинг","h1":"Британская писательница.","h2":"Первую книгу «Философский камень» ей отклонили 12 издательств.","f":"Издательство попросило использовать инициалы J. K. вместо женского имени, опасаясь, что мальчики не станут читать книгу, написанную женщиной."},{"id":"LIT-06","q":"От какой старой игры произошло русское выражение «бить баклуши» (бездельничать)?","a":"От заготовки деревянных чурок для ложек (а также игры в городки)","h1":"Баклушами называли расколотые чурки из липы или осины.","h2":"Эту самую простую работу поручали подмастерьям и детям.","f":"По сравнению с тонкой резьбой деревянных ложек раскалывание полена на баклуши считалось пустяковым занятием — отсюда и смысл «бездельничать»."},{"id":"LIT-07","q":"Какой знаменитый роман-антиутопию написал Джордж Оруэлл в 1948 году, просто переставив две последние цифры года?","a":"«1984»","h1":"Оттуда пришли понятия «Большой Брат» и «новояз».","h2":"Главный герой — Уинстон Смит.","f":"По слухам, роман изначально назывался «Последний человек в Европе», но издатель настоял на более запоминающейся дате."},{"id":"LIT-08","q":"В какой знаменитой русской повести Гоголя главный герой теряет часть собственного лица, которая начинает разъезжать по Петербургу в мундире статского советника?","a":"«Нос»","h1":"Главного героя зовут майор Ковалёв.","h2":"Цирюльник Иван Яковлевич находит эту пропажу в свежем хлебе.","f":"Журнал «Московский наблюдатель» отказался печатать повесть, сочтя её «грязной и пошлой», и тогда её опубликовал Пушкин в «Современнике»."},{"id":"LIT-09","q":"Какая единственная буква русского алфавита была официально введена в печать в XVIII веке по предложению княгини Екатерины Дашковой?","a":"Буква Ё","h1":"В современном письме вместо неё часто ставят другую гласную без точек.","h2":"До неё звук передавали сочетанием «іо».","f":"В Ульяновске (родине историка Карамзина, популяризировавшего букву) в 2005 году установили полноценный памятник букве Ё."},{"id":"LIT-10","q":"Какое слово в русском языке является единственным односложным существительным (или одним из редчайших), не имеющим корня в школьном разборе (хотя исторически корень скрыт) — точнее: какой знаменитый глагол русского языка считается единственным, у которого нет корня?","a":"«Вынуть»","h1":"Означает «достать что-то откуда-то».","h2":"Состоит из приставки вы-, суффикса -ну- и окончания -ть.","f":"Раньше глагол звучал как «вынять» (от корня -ня-, как в слове «понять»), но со временем корень растворился в суффиксе -ну-."}]},{"id":"NAT","icon":"🌿","name":"Дикая природа","questions":[{"id":"NAT-01","q":"Какое млекопитающее является самым крупным животным из когда-либо живших на Земле?","a":"Синий кит","h1":"Оно крупнее любого известного динозавра.","h2":"Обитает в океане и питается крошечным крилем.","f":"Сердце синего кита весит около 180–200 килограммов, а его язык может весить столько же, сколько взрослый слон."},{"id":"NAT-02","q":"Какое наземное животное способно развивать самую высокую скорость бега?","a":"Гепард","h1":"Представитель семейства кошачьих.","h2":"Разгоняется до 100–110 км/ч за три секунды, но только на короткую дистанцию.","f":"В отличие от других кошек, когти гепарда почти не втягиваются — они работают как шипы на беговых кроссовках."},{"id":"NAT-03","q":"Какая птица является единственной в мире, способной полноценно летать задом наперёд?","a":"Колибри","h1":"Самые маленькие птицы на планете.","h2":"Питаются цветочным нектаром, зависая в воздухе.","f":"Крылья колибри совершают до 80 взмахов в секунду, а сердце бьётся с частотой более 1000 ударов в минуту."},{"id":"NAT-04","q":"Сколько сердец у осьминога?","a":"3 сердца","h1":"Больше одного.","h2":"Два качают кровь через жабры, а третье — по всему телу.","f":"Кроме того, у осьминога голубая кровь (на основе меди вместо железа) и около двух третей нейронов распределены прямо в его щупальцах."},{"id":"NAT-05","q":"Какого цвета на самом деле кожа белого медведя под его густым белым мехом?","a":"Чёрного цвета","h1":"Это помогает лучше поглощать скудное арктическое солнце.","h2":"А сами волоски шерсти на самом деле прозрачные и полые, а не белые.","f":"Белыми медведи кажутся лишь потому, что полые волоски рассеивают и отражают видимый свет, как снег."},{"id":"NAT-06","q":"Какое дерево является самым высоким видом деревьев на Земле?","a":"Секвойя (вечнозелёная секвойя)","h1":"Растёт в Калифорнии, США.","h2":"Самый высокий экземпляр по имени Гиперион превышает 115 метров.","f":"Точное местоположение дерева Гиперион власти национального парка держат в секрете, чтобы туристы не вытоптали его корни."},{"id":"NAT-07","q":"Почему фламинго имеют ярко-розовый цвет оперения?","a":"Из-за питания (рачки и водоросли, богатые каротиноидами)","h1":"Птенцы вылупляются серыми или белыми.","h2":"Тот же пигмент придаёт оранжевый цвет моркови.","f":"Если кормить фламинго в зоопарке едой без каротиноидов, птица постепенно станет совершенно белой."},{"id":"NAT-08","q":"Какое животное спит в воде, держась за лапы сородича или обматываясь водорослями, чтобы не унесло течением?","a":"Калан (морская выдра)","h1":"Пушистый морской зверёк из семейства куньих.","h2":"Также умеет разбивать раковины камнем прямо на своём животе.","f":"Мех калана — самый густой среди всех животных: на одном квадратном сантиметре растёт до 150 тысяч волосков."},{"id":"NAT-09","q":"Какое насекомое способно прожить до недели без головы, пока не погибнет просто от обезвоживания?","a":"Таракан","h1":"Непрошеный ночной гость на кухне.","h2":"Он дышит через отверстия по бокам тела (дыхальца), а нервная система распределена по узлам.","f":"Кровообращение у таракана незамкнутое и без высокого давления, поэтому рана на шее быстро затягивается."},{"id":"NAT-10","q":"Какое единственное млекопитающее (помимо ехидны) откладывает яйца, при этом самцы обладают ядовитыми шпорами на задних лапах?","a":"Утконос","h1":"Обитает только в Австралии.","h2":"У него бобровый хвост и утиный клюв.","f":"Когда чучело утконоса впервые привезли в Лондон в 1799 году, британские учёные решили, что это шутка таксидермиста, сшившего утку с бобром."}]},{"id":"SPT","icon":"🏆","name":"Спорт и рекорды","questions":[{"id":"SPT-01","q":"Сколько игроков одной футбольной команды одновременно находится на поле в начале официального матча?","a":"11 игроков (включая вратаря)","h1":"Десять полевых и один в перчатках.","h2":"Всего на поле 22 футболиста.","f":"Правило об 11 игроках закрепилось в Англии в XIX веке, потому что именно столько человек жило в одной комнате-общежитии университетских колледжей."},{"id":"SPT-02","q":"Какая шахматная фигура может «перепрыгивать» через другие фигуры на доске?","a":"Конь","h1":"Ходит буквой «Г».","h2":"Единственная фигура, которой не мешают свои и чужие пешки на пути.","f":"На шахматной доске существует знаменитая математическая «задача о ходе коня» — обойти все 64 клетки, побывав на каждой ровно один раз."},{"id":"SPT-03","q":"Сколько колец изображено на Олимпийском флаге и что они символизируют?","a":"5 колец — пять частей света (континентов)","h1":"Синее, жёлтое, чёрное, зелёное и красное.","h2":"Дизайн придумал Пьер де Кубертен в 1913 году.","f":"Вопреки популярному мифу, конкретные цвета колец не закреплены за отдельными континентами: в 1913 году хотя бы один из этих цветов (включая белый фон) был на флаге каждой страны мира."},{"id":"SPT-04","q":"Кто стал единственным в истории вратарём, получившим самую престижную футбольную награду «Золотой мяч»?","a":"Лев Яшин","h1":"Легендарный советский голкипер московского «Динамо».","h2":"На Западе его прозвали «Чёрным пауком».","f":"Лев Яшин получил «Золотой мяч» в 1963 году, и за более чем 60 лет это достижение не смог повторить ни один вратарь мира."},{"id":"SPT-05","q":"Какова официальная дистанция олимпийского марафонского бега?","a":"42 километра 195 метров","h1":"Чуть больше 42 километров.","h2":"Странные «195 метров» добавили на Олимпиаде 1908 года в Лондоне.","f":"В 1908 году трассу удлинили ровно на 195 метров, чтобы старт проходил прямо у окон Виндзорского замка, а финиш — напротив королевской ложи."},{"id":"SPT-06","q":"Какой легендарный ямайский спринтер установил мировой рекорд в беге на 100 метров — 9,58 секунды?","a":"Усэйн Болт","h1":"Его прозвище — «Молния».","h2":"Знаменит победным жестом «стрельбы из лука в небо».","f":"На пике своего рекордного забега в Берлине в 2009 году Болт развил скорость 44,72 км/ч."},{"id":"SPT-07","q":"Сколько периодов в официальном хоккейном матче и сколько чистого времени длится каждый?","a":"3 периода по 20 минут","h1":"Всего 60 минут чистого игрового времени.","h2":"При ничьей назначается овертайм и буллиты.","f":"Первая хоккейная шайба в XIX веке была квадратной и делалась из дерева, а позже её вырезали из резинового мяча."},{"id":"SPT-08","q":"Какой теннисный турнир серии Большого шлема традиционно проходит на травяных кортах и требует от всех игроков выступать строго в белой форме?","a":"Уимблдон (Wimbledon)","h1":"Старейший теннисный турнир в мире (проводится с 1877 года).","h2":"Проходит в пригороде Лондона, зрители там едят клубнику со сливками.","f":"Дресс-код настолько строг, что судьи проверяют даже цвет подошв кроссовок и полосок на воротнике."},{"id":"SPT-09","q":"Какой советский хоккейный матч 1972 года открыл легендарную Суперсерию СССР — Канада и завершился сенсационной победой советской сборной в Монреале со счётом 7:3?","a":"Первый матч Суперсерии-72 (2 сентября 1972 года)","h1":"Канадские профи НХЛ были уверены, что разгромят советских «любителей».","h2":"В том матче блистали Валерий Харламов и Владислав Третьяк.","f":"Перед игрой канадский журналист пообещал съесть собственную газету, если СССР выиграет хотя бы один матч — и в Москве ему действительно подали миску борща с нарезанной газетой."},{"id":"SPT-10","q":"В каком олимпийском виде спорта спортсмены намеренно двигаются спиной вперёд к финишу на протяжении всей дистанции?","a":"Академическая гребля (а также плавание на спине)","h1":"Лодки скользят по воде, а гребцы смотрят назад.","h2":"Рулевой (если он есть) сидит лицом по ходу движения.","f":"В 2020-х годах на длинных дистанциях гребцы развивают скорость более 20 км/ч, ориентируясь по буйкам и командам."}]},{"id":"ART","icon":"🏛️","name":"Искусство и зодчество","questions":[{"id":"ART-01","q":"Кто написал знаменитый портрет «Мона Лиза» («Джоконда»), хранящийся в Лувре?","a":"Леонардо да Винчи","h1":"Гений итальянского Возрождения.","h2":"Картина написана на доске из тополя, а не на холсте.","f":"Мировую мегапопулярность «Джоконда» обрела после того, как в 1911 году её похитил из Лувра итальянец Винченцо Перуджа."},{"id":"ART-02","q":"Как называется знаменитый собор с разноцветными куполами на Красной площади в Москве?","a":"Собор Василия Блаженного (Покровский собор)","h1":"Построен при Иване Грозном в честь взятия Казани.","h2":"Официальное название — Собор Покрова Пресвятой Богородицы, что на Рву.","f":"Изначально купола собора не были пёстрыми — яркую роспись они получили лишь в XVII веке."},{"id":"ART-03","q":"Какой знаменитый голландский художник-постимпрессионист написал «Звёздную ночь» и «Подсолнухи»?","a":"Винсент Ван Гог","h1":"При жизни он смог продать лишь одну картину — «Красные виноградники в Арле».","h2":"Знаменит трагической историей с отрезанной частью уха.","f":"«Звёздную ночь» Ван Гог написал по памяти из окна лечебницы в Сен-Реми-де-Прованс, добавив вымышленную голландскую деревню."},{"id":"ART-04","q":"Сколько медведей на самом деле изображено на знаменитой картине Ивана Шишкина «Утро в сосновом лесу»?","a":"4 медведя (медведица и три медвежонка)","h1":"Часто вспоминают три конфеты «Мишка косолапый», но зверя на картине больше.","h2":"Самих медведей для Шишкина написал другой художник — Константин Савицкий.","f":"Коллекционер Павел Третьяков стёр подпись Савицкого с полотна, посчитав, что замысел и пейзаж целиком принадлежат Шишкину."},{"id":"ART-05","q":"Какой знаменитый храм в Барселоне строят по проекту Антонио Гауди уже более 140 лет?","a":"Саграда Фамилия (Храм Святого Семейства)","h1":"Главный архитектурный символ Каталонии.","h2":"Стройка началась ещё в 1882 году.","f":"Гауди говорил: «Мой заказчик не торопится», имея в виду Бога; завершение основной конструкции приурочили к столетию со дня смерти архитектора в 2026 году."},{"id":"ART-06","q":"Какой знаменитый авангардист в 1915 году потряс мир искусств картиной «Чёрный квадрат»?","a":"Казимир Малевич","h1":"Основатель супрематизма.","h2":"Впервые картина висела в «красном углу» выставки, как икона.","f":"Рентген показал, что под слоем чёрной краски Малевич закрасил две более ранние цветные кубофутуристические композиции."},{"id":"ART-07","q":"Как называется архитектурный стиль XX века, вдохновивший дизайн iPhone и современных интерьеров, девиз которого «Меньше — значит больше» (Less is more)?","a":"Минимализм (и функционализм / Баухаус)","h1":"Фразу приписывают архитектору Людвигу Мису ван дер Роэ.","h2":"Чистые линии, честные материалы, отказ от лишнего декора.","f":"Дизайнер Apple Джони Айв открыто вдохновлялся принципами немецкой школы дизайна и Дитера Рамса («меньше, но лучше»)."},{"id":"ART-08","q":"Какой древнеримский храм в Риме до сих пор держит мировой рекорд по самому большому в мире куполу из неармированного бетона (диаметр 43,3 метра)?","a":"Пантеон","h1":"В центре купола находится круглое отверстие — окулус, куда попадает свет и дождь.","h2":"Название переводится как «храм всех богов».","f":"Римские инженеры облегчали бетон к вершине купола, подмешивая вместо тяжёлого камня лёгкую вулканическую пемзу — поэтому он стоит почти 1900 лет."},{"id":"ART-09","q":"Какой знаменитый скульптор эпохи Возрождения высек пятиметровую статую Давида из глыбы мрамора, которую до него двое мастеров забраковали как испорченную?","a":"Микеланджело Буонарроти","h1":"Он также расписал потолок Сикстинской капеллы.","h2":"Ему было всего 26 лет, когда он взялся за работу.","f":"Если присмотреться к статуе, правая рука и голова Давида слегка увеличены — Микеланджело учитывал, что зрители будут смотреть на него снизу вверх."},{"id":"ART-10","q":"Как называется знаменитый «Дом над водопадом» (Fallingwater) в Пенсильвании и кто был его архитектором?","a":"Фрэнк Ллойд Райт","h1":"Один из величайших американских архитекторов XX века.","h2":"Шедевр «органической архитектуры», консольные террасы которого нависают прямо над горным потоком.","f":"По легенде, Райт не рисовал проект месяцами, пока заказчик не позвонил, что едет смотреть чертежи — тогда архитектор начертил весь шедевр за два часа до его приезда."}]},{"id":"INV","icon":"💡","name":"Великие изобретения","questions":[{"id":"INV-01","q":"Какое бытовое изобретение появилось случайно в 1945 году, когда инженер Перси Спенсер заметил, что у него в кармане растаял шоколадный батончик рядом с радаром?","a":"Микроволновая печь (СВЧ-печь)","h1":"Сегодня она есть почти на каждой кухне.","h2":"Первым продуктом, который он специально приготовил с её помощью, стал попкорн.","f":"Первая серийная микроволновка Radarange 1947 года была ростом с холодильник, весила 340 кг и стоила около 5000 долларов."},{"id":"INV-02","q":"Какое природное растение подсказало швейцарскому инженеру Жоржу де Местралю идею застёжки-липучки (Velcro)?","a":"Репейник (лопух)","h1":"После прогулки с собакой он рассмотрел колючки под микроскопом.","h2":"Увидел крошечные гибкие крючки, цепляющиеся за петли шерсти.","f":"На доведение технологии до промышленного производства у изобретателя ушло около десяти лет, зато потом липучку полюбили в NASA."},{"id":"INV-03","q":"Какой медицинский препарат в 1928 году случайно открыл Александр Флеминг, забыв помыть чашку Петри с бактериями перед отпуском?","a":"Пенициллин (первый антибиотик)","h1":"В чашке выросла плесень, убившая все бактерии вокруг себя.","h2":"Это открытие спасло сотни миллионов жизней.","f":"Сам Флеминг не смог наладить массовое производство — очистить и запустить выпуск пенициллина удалось команде Флори и Чейна в 1940-х."},{"id":"INV-04","q":"Какое простое изделие было изобретено позже консервной банки почти на полвека?","a":"Консервный нож","h1":"Первые банки открывали зубилом и молотком.","h2":"Жестяные банки запатентовали в 1810 году, а специальное приспособление к ним — только в 1858-м.","f":"На первых банках для британских солдат так и писали в инструкции: «Вскрывать вокруг крышки с помощью долота и молотка»."},{"id":"INV-05","q":"Кто в 1895 году продемонстрировал в Санкт-Петербурге прибор, ставший прообразом радиоприёмника?","a":"Александр Степанович Попов","h1":"7 мая в России отмечают День радио.","h2":"Первоначально прибор назывался «грозоотметчиком».","f":"Первая практическая радиограмма Попова помогла спасти рыбаков, унесённых на льдине в Финском заливе в 1900 году."},{"id":"INV-06","q":"Какой популярный строительный и упаковочный материал с пузырьками воздуха в 1957 году изначально пытались продавать как модные объёмные обои?","a":"Пузырчатая плёнка (пупырка)","h1":"Её обожают лопать руками для снятия стресса.","h2":"Идея обоев провалилась, зато IBM заказала её для упаковки хрупких компьютеров.","f":"Даже сегодня существует неофициальный «День пузырчатой плёнки», который отмечают в последний понедельник января."},{"id":"INV-07","q":"Какое великое изобретение XV века Иоганна Гутенберга совершило информационную революцию в Европе?","a":"Печатный станок с подвижными металлическими литерами","h1":"Первой крупной книгой, отпечатанной на нём, стала Библия.","h2":"До этого книги переписывали монахи вручную годами.","f":"За первые 50 лет после изобретения Гутенберга в Европе было напечатано больше книг, чем переписано за предыдущую тысячу лет."},{"id":"INV-08","q":"Какой вид электросварки (или элемент освещения) — а именно синий светодиод, позволивший создать белые LED-лампы и экраны, — принёс японским учёным Нобелевскую премию по физике в 2014 году?","a":"Синий светодиод (Blue LED)","h1":"Красный и зелёный сделали ещё в 1960-х, но без третьего цвета нельзя было получить белый свет.","h2":"Главный прорыв совершил Сюдзи Накамура в маленькой компании Nichia.","f":"Накамура работал над синим светодиодом вопреки запрету начальства, а компания изначально заплатила ему премию всего около 200 долларов."},{"id":"INV-09","q":"Какой бытовой предмет, который есть в каждом современном доме, изобрёл в 1886 году американец Альфред Крал — точнее, какой предмет запатентовала в 1886 году Жозефина Кокрейн, устав от того, что слуги бьют её дорогой фарфор?","a":"Посудомоечная машина","h1":"Она сама была из богатой семьи, но спроектировала механизм в сарае за домом.","h2":"Вода под давлением из форсунок отмывала тарелки без щёток.","f":"Сначала машины покупали только отели и рестораны, и лишь в 1950-х они стали массовыми на домашних кухнях."},{"id":"INV-10","q":"Какой голливудской актрисе 1940-х годов принадлежит соавторство патента на «секретную систему связи» со скачкообразной перестройкой частоты, идеи которой легли в основу Wi-Fi и Bluetooth?","a":"Хеди Ламарр","h1":"Она считалась одной из самых красивых женщин Голливуда, но в свободное время занималась изобретательством.","h2":"Систему придумали вместе с композитором Джорджем Антейлом для защиты радиоуправляемых торпед от глушения.","f":"В 1942 году военные не оценили патент из-за громоздкой механики на базе рояльного валика, но спустя полвека принцип стал основой беспроводной связи."}]},{"id":"ERA","icon":"🏠","name":"Быт и эпохи","questions":[{"id":"ERA-01","q":"С помощью какого простого канцелярского предмета в 1980–90-х годах экономили батарейки плеера, перематывая аудиокассеты вручную?","a":"Карандаш (или шариковая ручка)","h1":"Его вставляли в зубчатое отверстие катушки и крутили кассету в воздухе.","h2":"Особенно хорошо подходил гранёный деревянный предмет.","f":"Молодёжь 2000-х иногда ставит в тупик мем, где рядом нарисованы кассета и обычный карандаш."},{"id":"ERA-02","q":"Сколько копеек стоил в СССР стакан газированной воды с сиропом в уличном автомате?","a":"3 копейки","h1":"Без сиропа стоил 1 копейку.","h2":"Тройка — самая ходовая «газировочная» монета.","f":"Во всех автоматах стоял один общий гранёный стакан, который мыли струйкой холодной воды нажатием на поддон, и почти никто не брезговал."},{"id":"ERA-03","q":"Как называлась популярная в 1990-х электронная игрушка-брелок с виртуальным питомцем, которого нужно было вовремя кормить и убирать за ним?","a":"Тамагочи","h1":"Придумана в Японии компанией Bandai в 1996 году.","h2":"В корпусе в форме яйца был маленький чёрно-белый экранчик и три кнопки.","f":"Название сложено из японских слов «тамаго» (яйцо) и английского «watch» (часы)."},{"id":"ERA-04","q":"Зачем в советских квартирах на стену рядом с диваном или кроватью массово вешали шерстяные ковры?","a":"Для тепло- и звукоизоляции, уюта и как признак достатка (плюс скрывали неровные стены)","h1":"В панельных домах стены были холодными и тонкими.","h2":"Разглядывать узоры на нём перед сном было любимым занятием советских детей.","f":"Ковёр стоил как несколько месячных зарплат, поэтому за ним стояли в очередях и берегли как семейную ценность."},{"id":"ERA-05","q":"Какой легендарный кнопочный телефон 2000 года стал мемом за свою «неубиваемость» и игру «Змейка II»?","a":"Nokia 3310","h1":"Финский бренд, модель из четырёх цифр.","h2":"Зарядки хватало почти на неделю, а при падении скорее трескался асфальт.","f":"Всего было продано около 126 миллионов аппаратов Nokia 3310 — один из самых успешных телефонов в истории."},{"id":"ERA-06","q":"Какой день недели в советских столовых официально назывался «рыбным днём»?","a":"Четверг","h1":"Это постановление ввели в 1932 году, а массово закрепили в 1976-м.","h2":"Между средой и пятницей.","f":"Экономисты посчитали, что именно в четверг продажа рыбных блюд максимальна, а введение рыбного дня помогало экономить дефицитное мясо."},{"id":"ERA-07","q":"Как в 1990-х годах в России называлась пиратская (но ставшая культовой) 8-битная игровая приставка — клон японской Nintendo Famicom с жёлтыми картриджами?","a":"Dendy («Денди»)","h1":"На логотипе был весёлый серый слонёнок.","h2":"«Денди — играют все!» — слоган из рекламы.","f":"Приставку наладила выпускать компания Steepler в 1992 году, а слонёнка нарисовал аниматор Иван Максимов."},{"id":"ERA-08","q":"Что в СССР означал «знак качества» в виде пятиугольника с буквами СССР и стилизованной буквой К внутри?","a":"Государственный знак качества — высшая категория надёжности и соответствия стандартам товара","h1":"Его ставили на лучшие советские товары, от утюгов до сгущёнки.","h2":"Пятиугольник напоминал перевёрнутого человечка с поднятыми руками.","f":"Если товар терял качество при проверке, предприятие могли лишить права ставить этот знак и снизить отпускную цену."},{"id":"ERA-09","q":"Почему в хрущёвках между кухней и ванной комнатой часто делали небольшое внутреннее окошко под потолком?","a":"Для естественного освещения ванной при отключении света, проветривания и визуального расширения (плюс норматив инсоляции)","h1":"Стекло обычно было матовым или рифлёным.","h2":"В 1950–60-х перебои с электричеством были частыми, и свет из кухни выручал.","f":"Существует также инженерная версия, что при утечке бытового газа такое окошко снижало риск разрушения несущих стен, выбиваясь первым."},{"id":"ERA-10","q":"Зачем в конце 1990-х — начале 2000-х на компьютерных столах рядом с монитором часто ставили кактус?","a":"Из-за популярного мифа, будто кактусы поглощают вредное электромагнитное излучение от ЭЛТ-мониторов","h1":"Тогда мониторы были огромными «пузатыми» коробками с электронно-лучевой трубкой.","h2":"Наука давно доказала, что растение никакого излучения не «съедает».","f":"Вероятно, миф вырос из того, что кактусы действительно терпеливы к сухому тёплому воздуху и редкому поливу возле рабочего стола."}]},{"id":"LOG","icon":"🧠","name":"Логика и подвох","questions":[{"id":"LOG-01","q":"Что тяжелее: один килограмм свинца или один килограмм гусиного пуха?","a":"Они весят одинаково (по 1 кг)","h1":"Не спешите с ответом — внимательно прослушайте числа.","h2":"Классическая загадка на внимательность.","f":"Правда, в воздухе из-за силы Архимеда объёмный пух вытесняет чуть больше воздуха, но масса у обоих ровно 1 килограмм."},{"id":"LOG-02","q":"В комнате горели 7 свечей. Прохожий задул 2 свечи. Сколько свечей останется в комнате к утру?","a":"2 свечи (те, что задули; остальные 5 сгорят полностью)","h1":"Подумайте, что произойдёт с горящими свечами до утра.","h2":"Незадутые растают без остатка.","f":"Эта классическая задачка отлично ловит тех, кто машинально вычитает 7 − 2 = 5."},{"id":"LOG-03","q":"Вы участвуете в марафоне и на последнем километре обгоняете бегуна, который бежал на втором месте. На каком месте вы теперь?","a":"На втором месте","h1":"Вы обогнали второго, а не первого.","h2":"Вы просто заняли его позицию.","f":"Большинство людей в первые две секунды рефлекторно выкрикивают «на первом!»."},{"id":"LOG-04","q":"У отца Мэри есть пять дочерей: Чача, Чече, Чичи, Чочо. Как зовут пятую дочь?","a":"Мэри","h1":"Перечитайте самое начало вопроса.","h2":"Это не «Чучу».","f":"Мозг мгновенно выстраивает звуковой паттерн гласных А-Е-И-О-У и игнорирует первое условие задачи."},{"id":"LOG-05","q":"В каком месяце люди в среднем меньше всего спят?","a":"В феврале","h1":"Это не связано с погодой или стрессом.","h2":"Посчитайте количество ночей в каждом месяце.","f":"Даже в високосный год в феврале 29 ночей — на одну или две меньше, чем в любом другом месяце."},{"id":"LOG-06","q":"Бита и мяч вместе стоят 1100 рублей. Бита стоит на 1000 рублей дороже мяча. Сколько стоит мяч?","a":"50 рублей (а бита — 1050 рублей)","h1":"Если бы мяч стоил 100, бита стоила бы 1100, а вместе вышло бы 1200.","h2":"Проверьте разницу: 1050 − 50 = 1000.","f":"Эту задачу нобелевский лауреат Даниэль Канеман использует как главный тест «быстрого» интуитивного и «медленного» аналитического мышления."},{"id":"LOG-07","q":"Сколько раз в сутки часовая и минутная стрелки обычных часов со стрелками точно совпадают (накладываются друг на друга)?","a":"22 раза","h1":"Не 24! За каждые 12 часов они встречаются 11 раз.","h2":"Между 11:00 и 13:00 встреча происходит только ровно в 12:00.","f":"Минутная стрелка делает 24 круга, а часовая — 2 круга в ту же сторону, поэтому относительное число обгонов равно 24 − 2 = 22."},{"id":"LOG-08","q":"Лист кувшинки на пруду каждый день удваивается в площади. На 48-й день он полностью покрыл весь пруд. На какой день пруд был покрыт ровно наполовину?","a":"На 47-й день","h1":"Не на 24-й!","h2":"Раз за один день площадь удваивается, то за день до полного покрытия была ровно половина.","f":"Человеческий мозг плохо интуитивно чувствует экспоненциальный рост — на 40-й день пруд ещё кажется почти пустым (менее 0,4%)."},{"id":"LOG-09","q":"Человек живёт на 15-м этаже. В солнечную погоду он поднимается на лифте до 10-го этажа и идёт дальше пешком, а в дождливую — едет сразу до 15-го. Почему?","a":"Он невысокого роста (или ребёнок): в обычную погоду дотягивается только до кнопки 10, а в дождь нажимает кнопку 15 зонтом","h1":"Обратите внимание на предмет, который человек берёт с собой в дождь.","h2":"Физическое ограничение, мешающее нажать верхнюю кнопку рукой.","f":"Классическая «данетка» для тренировки нестандартного (латерального) мышления."},{"id":"LOG-10","q":"В тёмной комнате на столе лежат 10 белых и 10 чёрных носков вперемешку. Какое минимальное количество носков нужно взять вслепую, чтобы гарантированно получить хотя бы одну пару одинакового цвета?","a":"3 носка","h1":"Вам не нужен конкретный цвет — подойдёт либо пара белых, либо пара чёрных.","h2":"Из трёх носков двух цветов минимум два обязательно совпадут (принцип Дирихле).","f":"А вот чтобы гарантированно вытащить пару именно ЧЁРНЫХ носков, пришлось бы взять уже 12 штук."}]},{"id":"MYT","icon":"⚡","name":"Мифы и легенды","questions":[{"id":"MYT-01","q":"Кто в древнегреческой мифологии был верховным богом Олимпа, повелителем грома и молний?","a":"Зевс","h1":"В римской мифологии его аналог — Юпитер.","h2":"Его священная птица — орёл.","f":"Античные греки верили, что место, куда ударила молния, становится священным и принадлежит лично Зевсу."},{"id":"MYT-02","q":"Какая часть тела была единственным уязвимым местом античного героя Ахилла?","a":"Пятка (ахиллесова пята)","h1":"Мать Фетида окунала его в реку Стикс, держа именно за это место.","h2":"Выражение до сих пор означает слабое место человека.","f":"Сухожилие на задней поверхности голени в медицине до сих пор официально называется ахилловым."},{"id":"MYT-03","q":"Как называется легендарный боевой молот скандинавского бога грома Тора?","a":"Мьёльнир","h1":"Его выковали гномы-цверги, и он всегда возвращается в руку хозяина.","h2":"Хорошо известен всем фанатам киновселенной Marvel.","f":"По мифам, рукоять Мьёльнира получилась слишком короткой, потому что хитрый Локи в облике овода укусил кузнеца за веко."},{"id":"MYT-04","q":"Сколько подвигов совершил Геракл на службе у царя Эврисфея?","a":"12 подвигов","h1":"Первым был Немейский лев, а последним — похищение пса Цербера.","h2":"Изначально было 10, но два царь не засчитал и добавил ещё пару.","f":"Не засчитали Лернейскую гидру (помогал племянник Иолай) и Авгиевы конюшни (Геракл попросил за работу плату)."},{"id":"MYT-05","q":"Кто в славянском фольклоре обитает в избушке на курьих ножках и летает в ступе, погоняя помелом?","a":"Баба-яга","h1":"У неё костяная нога.","h2":"В сказках она бывает как врагом, так и дарительницей волшебного клубка.","f":"Фольклористы считают, что образ восходит к древнему стражу границы между миром живых и миром предков."},{"id":"MYT-06","q":"Какую хитрость использовали древние греки, чтобы после 10 лет осады наконец взять город Трою?","a":"Троянский конь (огромный полый деревянный конь с воинами внутри)","h1":"Его придумал хитроумный Одиссей.","h2":"Троянцы сами втащили «подарок богам» за крепостные стены.","f":"Отсюда же появилось выражение «бойтесь данайцев, дары приносящих» и название компьютерных вирусов-троянов."},{"id":"MYT-07","q":"Кого в древнегреческом мифе о Лабиринте победил герой Тесей, а выбраться наружу ему помогла нить Ариадны?","a":"Минотавра","h1":"Чудовище с телом человека и головой быка.","h2":"Лабиринт на острове Крит построил мастер Дедал.","f":"Выражение «нить Ариадны» сегодня означает путеводную подсказку, помогающую найти выход из запутанной ситуации."},{"id":"MYT-08","q":"Какое наказание боги назначили царю Сизифу в подземном царстве?","a":"Вечно закатывать огромный камень на вершину горы, откуда он каждый раз скатывается обратно вниз","h1":"Отсюда фразеологизм «сизифов труд».","h2":"Символ бесконечной и бесполезной работы.","f":"Сизиф прогневил богов тем, что дважды обманул саму Смерть и даже сумел заковать бога смерти Танатоса в цепи."},{"id":"MYT-09","q":"Какой мифический древнегреческий царь Фригии попросил у бога Диониса дар превращать всё, к чему прикоснётся, в золото — и едва не умер от голода?","a":"Царь Мидас","h1":"В золото превратились его еда, вино и даже собственная дочь.","h2":"Сбросить проклятие ему удалось, искупавшись в реке Пактол.","f":"По легенде, именно после купания Мидаса песок реки Пактол в Малой Азии стал золотоносным."},{"id":"MYT-10","q":"Как в скандинавской мифологии называется гигантское мировое дерево (ясень), соединяющее все девять миров — от Асгарда до Хельхейма?","a":"Иггдрасиль","h1":"У его корней сидят три норны, прядущие нити судьбы.","h2":"Начинается на букву И.","f":"По мифам, белка Рататоск целый день бегает вверх-вниз по стволу Иггдрасиля, передавая колкости между орлом на вершине и драконом Нидхёггом у корней."}]},{"id":"BRN","icon":"💰","name":"Деньги и бренды","questions":[{"id":"BRN-01","q":"Какой фрукт изображён на логотипе корпорации Apple?","a":"Надкусанное яблоко","h1":"На самом первом логотипе 1976 года под яблоней сидел Исаак Ньютон.","h2":"Укус добавили, чтобы силуэт не путали с вишней.","f":"Дизайнер Роб Янофф нарисовал легендарный силуэт всего за неделю, а игра слов byte (байт) / bite (укус) оказалась приятным совпадением."},{"id":"BRN-02","q":"Как называется национальная валюта Японии?","a":"Иена (Йена)","h1":"Обозначается символом ¥.","h2":"Название переводится с японского как «круглый предмет».","f":"В Японии почти не в ходу мелкие дробные единицы — цены исчисляются целыми сотнями и тысячами иен."},{"id":"BRN-03","q":"От имени какого легендарного датского конструктора (и фразы «играй хорошо») произошло название бренда LEGO?","a":"От датских слов «Leg Godt» («играй хорошо»)","h1":"Компания основана плотником Оле Кирком Кристиансеном в 1932 году.","h2":"Сначала они делали деревянные игрушки и гладильные доски.","f":"Позже выяснилось, что по-латыни слово «lego» означает «я собираю» — потрясающее совпадение."},{"id":"BRN-04","q":"Какая скрытая фигура (символ) спрятана между буквами «E» и «x» в знаменитом логотипе службы доставки FedEx?","a":"Стрелка вправо","h1":"Она образована белым пространством (негативным пространством) между двумя последними буквами.","h2":"Символизирует скорость и движение вперёд.","f":"Дизайнер Линдон Лидер получил за этот логотип более 40 престижных наград — и многие люди годами не замечают стрелку, пока им не покажут."},{"id":"BRN-05","q":"Какой бренд спортивной одежды и обуви основали два родных брата Адольф и Рудольф Дасслеры — а после ссоры разделили бизнес на две мировые компании?","a":"Adidas и Puma","h1":"Один брат назвал марку от прозвища Ади + первые три буквы фамилии.","h2":"Городок Херцогенаурах в Германии десятилетиями был буквально поделён на два лагеря.","f":"Вражда была настолько глубокой, что даже на городском кладбище братьев похоронили в противоположных концах."},{"id":"BRN-06","q":"Какая знаменитая компания по производству шин ежегодно выпускает самый авторитетный ресторанный гид мира со «звёздами»?","a":"Michelin (Мишлен)","h1":"Французский бренд с белым надувным человечком Бибендумом.","h2":"Изначально гид придумали в 1900 году, чтобы водители чаще путешествовали по Франции и быстрее стирали шины.","f":"Три звезды Мишлен изначально означали: «ресторан настолько хорош, что ради него стоит совершить отдельное автомобильное путешествие»."},{"id":"BRN-07","q":"Какая крупнейшая онлайн-платформа начинала в 1994 году в гараже Джеффа Безоса как обычный интернет-магазин по продаже исключительно книг?","a":"Amazon","h1":"В логотипе стрелка-улыбка идёт от буквы A до Z.","h2":"Названа в честь самой полноводной реки мира.","f":"Изначально Безос хотел назвать компанию Cadabra (от «абракадабра»), но юрист расслышал по телефону слово cadaver («труп») и отговорил его."},{"id":"BRN-08","q":"Какой цвет на самом деле был у оригинальных бутылок Coca-Cola, и почему многие ошибочно считают, что именно Coca-Cola придумала красный костюм Санта-Клауса?","a":"Стекло бутылок было зеленоватым («джорджианский зелёный»); красный костюм Санты существовал и раньше, но художник Хэддон Сандблом закрепил этот образ в рекламе 1931 года","h1":"Назовите цвет фирменной стеклянной бутылки или историю про Санту.","h2":"Красный цвет бренда навсегда сроднился с рождественским волшебником.","f":"До 1930-х Санта-Клауса часто рисовали худым эльфом в зелёной, синей или коричневой шубе, пока рождественские постеры Coca-Cola не сделали его пухлым добряком в красном."},{"id":"BRN-09","q":"Что означает название шведского мебельного гиганта IKEA?","a":"Аббревиатура: Ингвар Кампрад (основатель), Эльмтарюд (ферма), Агуннарюд (деревня)","h1":"Первые две буквы — инициалы основателя.","h2":"Две последние — названия мест в Швеции, где он вырос.","f":"Ингвар Кампрад с детства страдал дислексией, поэтому вместо сложных цифровых артикулов он стал давать мебели осмысленные скандинавские названия."},{"id":"BRN-10","q":"Какой российский город изображён на современной купюре номиналом 1000 рублей (образца 1997 года) и какой — на купюре 5000 рублей (образца 1997 года)?","a":"1000 ₽ — Ярославль; 5000 ₽ — Хабаровск","h1":"На 1000-рублёвой — памятник Ярославу Мудрому и часовня.","h2":"На 5000-рублёвой — памятник Муравьёву-Амурскому и мост через Амур.","f":"Обновлённую 5000-рублёвую купюру посвятили Екатеринбургу и Уралу, но классический Хабаровск остаётся в обращении ещё долгие годы."}]},{"id":"QUO","icon":"🎭","name":"Цитаты и крылатые фразы","questions":[{"id":"QUO-01","q":"Из какого советского мультфильма фраза: «Ребята, давайте жить дружно!»?","a":"«Приключения кота Леопольда»","h1":"Её произносит интеллигентный кот с бабочкой на шее.","h2":"Против него постоянно строят козни двое мышей.","f":"В первых сериях кота Леопольда озвучивали Андрей Миронов и Геннадий Хазанов, а затем почти весь цикл — Александр Калягин."},{"id":"QUO-02","q":"Какому древнегреческому учёному приписывают восклицание «Эврика!» («Нашёл!»), с которым он выбежал из ванны?","a":"Архимеду","h1":"Открыл закон выталкивающей силы, проверяя корону царя Гиерона на примесь серебра.","h2":"Ему же принадлежит фраза «Дайте мне точку опоры, и я переверну Землю».","f":"Объём вытесненной воды позволил измерить объём сложной по форме короны, не расплавляя её."},{"id":"QUO-03","q":"Из какого фильма фраза: «Какая гадость эта ваша заливная рыба!»?","a":"«Ирония судьбы, или С лёгким паром!»","h1":"Её произносит Ипполит в исполнении Юрия Яковлева.","h2":"Главный новогодний фильм страны.","f":"Фраза была чистой импровизацией: на съёмках рыба действительно успела испортиться под жаркими софитами, и отвращение Яковлева было абсолютно искренним."},{"id":"QUO-04","q":"Кому принадлежит знаменитая фраза «А всё-таки она вертится!», якобы сказанная после отречения перед инквизицией?","a":"Галилео Галилею","h1":"Итальянский астроном и физик XVII века.","h2":"Речь шла о вращении Земли вокруг Солнца.","f":"Историки почти уверены, что в суде 1633 года Галилей её не произносил — впервые легенда появилась в печати лишь спустя более ста лет."},{"id":"QUO-05","q":"В какой пьесе Александра Грибоедова звучит крылатая фраза «Счастливые часов не наблюдают»?","a":"«Горе от ума»","h1":"Главный герой — Александр Чацкий.","h2":"Её говорит Софья Павловна.","f":"«Горе от ума» разошлось на цитаты сильнее почти любого другого русского произведения: отсюда же «А судьи кто?» и «Свежо предание, а верится с трудом»."},{"id":"QUO-06","q":"Какому великому российскому полководцу принадлежит афоризм «Тяжело в учении — легко в бою»?","a":"Александру Васильевичу Суворову","h1":"Не проиграл ни одного сражения за всю карьеру.","h2":"Совершил легендарный переход через Альпы.","f":"В оригинальной книге Суворова «Наука побеждать» фраза звучала чуть иначе: «Тяжело в ученье — легко в походе»."},{"id":"QUO-07","q":"Какому персонажу из фильма «Джентльмены удачи» принадлежит фраза «Всё, кина не будет — электричество кончилось»?","a":"Василию Алибабаевичу (в исполнении Раднэра Муратова)","h1":"Тот самый, который «разбавлял бензин ослиной мочой».","h2":"Он произносит её, когда герои приходят в заброшенный дом на даче.","f":"Из того же фильма ушли в народ «Украл, выпил — в тюрьму!», «Редиска — нехороший человек» и «Лошадью ходи!»."},{"id":"QUO-08","q":"Какому древнегреческому философу приписывают парадоксальную фразу «Я знаю, что я ничего не знаю»?","a":"Сократу","h1":"Учитель Платона.","h2":"Ничего не записывал сам — все его диалоги дошли до нас через учеников.","f":"Полный смысл фразы по Платону ещё тоньше: «Я знаю, что ничего не знаю, но другие не знают даже этого»."},{"id":"QUO-09","q":"Какой знаменитый актёр произносит в фильме «Терминатор 2: Судный день» культовую фразу «Hasta la vista, baby»?","a":"Арнольд Шварценеггер","h1":"В русском переводе 1990-х часто звучало просто «Аста ла виста, бэби».","h2":"Её терминатора Т-800 учит подросток Джон Коннор.","f":"В испанском дубляже фильма фразу пришлось заменить на японское «Sayonara, baby», иначе пропадала шутка с иностранным языком."},{"id":"QUO-10","q":"От какого реального исторического распоряжения (или книги) пошло выражение «Потёмкинские деревни», означающее показуху и бутафорский блеск?","a":"От легенды о поездке Екатерины II в Новороссию и Крым в 1787 году, организованной князем Григорием Потёмкиным","h1":"Иностранные завистники утверждали, будто вдоль маршрута императрицы ставили расписные фасады без домов.","h2":"Современные историки доказали, что города (Херсон, Севастополь, Николаев) строились вполне реально.","f":"Автором мифа считается саксонский дипломат Георг фон Гельбиг, который в самой поездке даже не участвовал, но издал памфлет в Европе."}]},{"id":"RUS","icon":"🇷🇺","name":"Россия и родные края","questions":[{"id":"RUS-01","q":"Какая река в России является самой длинной рекой Европы?","a":"Волга","h1":"Впадает в Каспийское море.","h2":"Её длина — 3530 километров.","f":"На берегах Волги расположены четыре города-миллионника: Нижний Новгород, Казань, Самара и Волгоград."},{"id":"RUS-02","q":"Какой южный российский город-миллионник называют «воротами Кавказа» и «портом пяти морей» (наряду с Москвой)?","a":"Ростов-на-Дону","h1":"Стоит на правом берегу реки Дон.","h2":"Соединён водными путями с Азовским, Чёрным, Каспийским, Балтийским и Белым морями.","f":"Основан в 1749 году указом императрицы Елизаветы Петровны как Темерницкая таможня."},{"id":"RUS-03","q":"Как называется самая высокая горная вершина России и Европы?","a":"Эльбрус","h1":"Это потухший двуглавый стратовулкан на Кавказе.","h2":"Высота западной вершины — 5642 метра.","f":"Эльбрус изображён на гербе и флаге Кабардино-Балкарии, а также считается одной из «Семи вершин» мира."},{"id":"RUS-04","q":"Сколько морей омывает берега России?","a":"12 морей (или 13, если считать Каспийское море-озеро)","h1":"Относятся к бассейнам трёх океанов — Северного Ледовитого, Тихого и Атлантического.","h2":"Дюжина настоящих морей плюс Каспий.","f":"Самое тёплое и мелкое из них — Азовское море: его максимальная глубина составляет всего около 14 метров."},{"id":"RUS-05","q":"Какой знаменитый российский железнодорожный маршрут длиной 9288 км является самым длинным в мире?","a":"Транссибирская магистраль (Транссиб)","h1":"Соединяет Москву и Владивосток.","h2":"Поезд идёт по нему около шести-семи суток через восемь часовых поясов.","f":"На Ярославском вокзале в Москве стоит километровый столб с отметкой «0 км», а на вокзале Владивостока — «9288 км»."},{"id":"RUS-06","q":"В каком городе России в 2014 году прошли XXII зимние Олимпийские игры, где позже появился образовательный центр и федеральная территория «Сириус»?","a":"Сочи","h1":"Курорт на берегу Чёрного моря в Краснодарском крае.","h2":"Снежные дисциплины проходили в горах Красной Поляны.","f":"Это были первые зимние Олимпийские игры в истории, прошедшие в городе с субтропическим климатом."},{"id":"RUS-07","q":"Какой город России носит звание «Третьей столицы», а его главная достопримечательность — белокаменный Кремль с башней Сююмбике и мечетью Кул-Шариф?","a":"Казань","h1":"Столица Республики Татарстан.","h2":"Город отпраздновал своё тысячелетие в 2005 году.","f":"Казань — единственный город в мире, чей кремль объединяет на одной территории православный собор и главную соборную мечеть."},{"id":"RUS-08","q":"Какой знаменитый роман Михаила Шолохова о жизни донского казачества принёс автору Нобелевскую премию по литературе в 1965 году?","a":"«Тихий Дон»","h1":"Главный герой — Григорий Мелехов.","h2":"Действие разворачивается на хуторе Татарский в верховьях Дона.","f":"Шолохов начал писать роман в возрасте 20 лет, а на все четыре тома у него ушло почти пятнадцать лет."},{"id":"RUS-09","q":"Какой уникальный природный объект на Камчатке, открытый только в 1941 году геологом Татьяной Устиновой, является одним из крупнейших гейзерных полей мира?","a":"Долина гейзеров","h1":"Находится в Кроноцком заповеднике.","h2":"Добраться туда можно практически только на вертолёте.","f":"В 2007 году мощный оползень перекрыл часть долины, создав подпрудное озеро, но спустя шесть лет новый прорыв освободил часть гейзеров обратно."},{"id":"RUS-10","q":"Какое озеро в России является самым большим по площади озером в Европе (не считая Каспия)?","a":"Ладожское озеро","h1":"Расположено в Карелии и Ленинградской области.","h2":"По его льду зимой проходила легендарная «Дорога жизни» в блокадный Ленинград.","f":"Площадь Ладожского озера превышает 17,7 тысячи квадратных километров — на нём больше 600 островов, включая знаменитый Валаам."}]},{"id":"MED","icon":"🧬","name":"Человек и организм","questions":[{"id":"MED-01","q":"Какой орган человеческого тела является самым большим по площади и весу?","a":"Кожа","h1":"Она покрывает всё тело снаружи.","h2":"У взрослого человека её площадь составляет около 1,5–2 квадратных метров.","f":"Кожа полностью обновляется примерно каждые 27–30 дней, а за всю жизнь человек сбрасывает около 18–20 кг омертвевших клеток."},{"id":"MED-02","q":"Какой витамин вырабатывается в коже человека под воздействием солнечного света?","a":"Витамин D","h1":"Он критически важен для усвоения кальция и крепости костей.","h2":"Зимой в северных широтах его часто принимают дополнительно.","f":"С технической точки зрения витамин D в организме превращается в полноценный гормон."},{"id":"MED-03","q":"Сколько литров крови примерно циркулирует в организме взрослого человека среднего телосложения?","a":"Около 5 литров (4,5–5,5 л)","h1":"Около 7% от массы тела.","h2":"Ровно одна стандартная пятилитражка воды.","f":"За один день сердце перекачивает около 7000 литров крови по сосудам общей длиной почти 100 тысяч километров."},{"id":"MED-04","q":"Какая единственная мышца человеческого тела (в бытовом представлении — орган) прикреплена к кости только с одного конца, а другой конец полностью свободен?","a":"Язык","h1":"Он помогает нам говорить, жевать и чувствовать вкус.","h2":"На самом деле это целый комплекс из 8 переплетённых мышц.","f":"Отпечаток языка, как и отпечатки пальцев, уникален у каждого человека на Земле."},{"id":"MED-05","q":"Какая группа крови считается «универсальным донором» (эритроцитарной массы) в экстренной медицине?","a":"Первая отрицательная (0 Rh−)","h1":"На её эритроцитах нет антигенов A, B и резус-фактора.","h2":"Её имеют лишь около 7% людей на планете.","f":"А вот «универсальным реципиентом», которому можно перелить любую группу, является четвёртая положительная (AB Rh+)."},{"id":"MED-06","q":"Какая часть человеческого глаза отвечает за его цвет (голубой, карий, зелёный)?","a":"Радужная оболочка (радужка)","h1":"Она работает как диафрагма фотоаппарата, сужая и расширяя зрачок.","h2":"Цвет зависит от концентрации пигмента меланина.","f":"На самом деле голубого пигмента в глазах не существует: голубые глаза выглядят так из-за рассеяния света, как и голубое небо."},{"id":"MED-07","q":"Сколько процентов всей энергии (кислорода и глюкозы) организма потребляет человеческий мозг, хотя весит всего около 2% от массы тела?","a":"Около 20%","h1":"Пятую часть всей энергии тела!","h2":"Даже когда мы спим, мозг продолжает активно работать.","f":"Мощность работы человеческого мозга оценивается примерно в 20 ватт — как у небольшой светодиодной лампочки, но ни один суперкомпьютер не сравнится с его энергоэффективностью."},{"id":"MED-08","q":"Какая самая твёрдая ткань в организме человека (твёрже кости)?","a":"Зубная эмаль","h1":"Она на 96% состоит из минералов.","h2":"К сожалению, в отличие от костей, сама она не способна срастаться и восстанавливаться.","f":"По шкале твёрдости Мооса зубная эмаль имеет 5 баллов — это сопоставимо с твёрдостью лезвия обычного стального ножа."},{"id":"MED-09","q":"Какой гормон называют «гормоном сна», потому что он вырабатывается в темноте и разрушается от яркого синего света экранов смартфонов?","a":"Мелатонин","h1":"Вырабатывается шишковидной железой (эпифизом).","h2":"Именно поэтому за час до сна советуют включать тёплый свет и убирать телефон.","f":"Открыли мелатонин только в 1958 году, причём изначально дерматолог Аарон Лернер искал лекарство от кожных болезней."},{"id":"MED-10","q":"Зачем нашему организму нужна «гусиная кожа» (мурашки) при холоде или испуге с точки зрения эволюции?","a":"Рудиментарный рефлекс от пушистых предков: поднятие шерсти согревало и делало животное визуально крупнее перед врагом","h1":"Точно так же кошка распушает хвост и спину, когда пугается.","h2":"Крошечные мышцы у корня каждого волоска сокращаются под действием адреналина.","f":"У человека густой шерсти давно нет, но древняя нервная программа продолжает запускаться от холода, страха и даже пронзительной музыки."}]},{"id":"DIY","icon":"🛠️","name":"Мастерская и ремёсла","questions":[{"id":"DIY-01","q":"Сплавом каких двух основных металлов является классическая бронза?","a":"Меди и олова","h1":"Её использовали ещё за 3000 лет до нашей эры — в Бронзовом веке.","h2":"В отличие от латуни, где второй металл — цинк.","f":"Добавление всего 10–12% олова делает мягкую медь намного твёрже и понижает температуру плавления, упрощая литьё."},{"id":"DIY-02","q":"Какой цветовой температурой (в Кельвинах) обозначают уютный «тёплый белый» свет, похожий на лампу накаливания и идеальный для жилой комнаты?","a":"2700–3000 К","h1":"Офисный нейтральный свет — 4000 К, а холодный голубоватый — 6000–6500 К.","h2":"Около трёх тысяч Кельвинов.","f":"Свет 3000K мягко подчёркивает текстуру дерева и тёплые оттенки интерьера, не подавляя вечернюю выработку мелатонина."},{"id":"DIY-03","q":"Как называется столярный инструмент для снятия тонкой стружки и выравнивания деревянной поверхности?","a":"Рубанок","h1":"Его современная электрическая версия — электрорубанок и рейсмус.","h2":"Происходит от немецкого Raubank.","f":"Японские мастера-столяры тянут свой рубанок «канна» на себя, а не толкают от себя — и на соревнованиях снимают стружку тоньше человеческого волоса (менее 5 микрон)."},{"id":"DIY-04","q":"Какой металл добавляют к меди, чтобы получить золотистую латунь?","a":"Цинк","h1":"Из латуни делают музыкальные трубы, гильзы и дорогую фурнитуру.","h2":"В таблице Менделеева — Zn.","f":"Латунь отлично полируется, почти не ржавеет и обладает природным антибактериальным эффектом — поэтому из неё веками делали дверные ручки в больницах."},{"id":"DIY-05","q":"В чём главное конструктивное отличие болта от винта (в классической инженерной терминологии)?","a":"Болт соединяет детали с помощью гайки (и чаще имеет шестигранную головку под ключ), а винт вкручивается напрямую в резьбовое отверстие детали","h1":"У одного из них обязательно есть «напарник» с внутренней резьбой.","h2":"А шуруп/саморез вообще сам нарезает резьбу в мягком материале.","f":"Слово «болт» родственно немецкому Bolzen (арбалетная стрела-стержень), а «винт» — слову Gewinde (резьба)."},{"id":"DIY-06","q":"Какое популярное в строительстве и авиамоделировании свойство фанеры делает её намного прочнее обычной доски той же толщины и защищает от коробления?","a":"Перекрёстное склеивание нечётного числа слоёв шпона (волокна соседних слоёв перпендикулярны)","h1":"Посмотрите на торец листа фанеры — там видны полосатые слои.","h2":"Благодаря этому лист одинаково прочен вдоль и поперёк.","f":"Первую современную клееную фанеру в промышленном масштабе начали делать в России в конце XIX века в Ревеле (Таллине) на фабрике Лютера."},{"id":"DIY-07","q":"Почему в промышленном альпинизме и скалолазании обязательно используют не одну, а две независимые верёвки (основную и страховочную)?","a":"Для полного дублирования безопасности: если основная верёвка перетрётся о край крыши или откажет спусковое устройство, страховочная с зажимом удержит человека","h1":"Второй конец крепится к отдельной точке анкеровки.","h2":"Это базовое правило всех высотных работ.","f":"Даже при падении на динамическую верёвку она слегка растягивается, гася ударную нагрузку, чтобы не травмировать позвоночник."},{"id":"DIY-08","q":"Какое природное покрытие на основе льняного масла и воска столетиями используют для защиты ценного дерева (дуба, ореха), сохраняя его живую тактильную фактуру вместо плёнки лака?","a":"Масло-воск (или тиковое / тунговое масло)","h1":"Оно пропитывает поры древесины и позволяет локально подновить царапину без полной перешлифовки.","h2":"После нанесения излишки стирают ветошью и полируют.","f":"Осторожно: промасленную льняным маслом ветошь нельзя бросать комком в мусорку — при полимеризации масла выделяется тепло, и тряпка может самовоспламениться!"},{"id":"DIY-09","q":"Какой узел среди моряков и альпинистов носит титул «короля узлов» за то, что образует незатягивающуюся петлю и легко развязывается даже после огромной нагрузки?","a":"Булинь (беседочный узел)","h1":"Его ещё называют «королевским узлом».","h2":"Для запоминания придумали сказку: «кролик вылез из норки, обошёл вокруг дерева и юркнул обратно».","f":"Булинь находили ещё в древнеегипетских захоронениях, в том числе на солнечной ладье фараона Хеопса возрастом более 4500 лет."},{"id":"DIY-10","q":"Как называется древнее японское столярное искусство соединения деревянных балок и мебели вообще без единого гвоздя, шурупа или клея?","a":"Кигуми (Kigumi / Tsugite)","h1":"Сложные геометрические пазы и шипы запирают друг друга, как объёмная головоломка.","h2":"Благодаря этому старинные японские храмы выдерживают сильные землетрясения.","f":"Некоторые замковые соединения, например «канава-цуги», держат нагрузку на разрыв и скручивание не хуже современных стальных пластин."}]},{"id":"WRD","icon":"🎲","name":"Удивительные факты","questions":[{"id":"WRD-01","q":"Сколько граней у стандартного игрального кубика, и чему всегда равна сумма точек на любых двух его противоположных гранях?","a":"6 граней; сумма противоположных всегда равна 7","h1":"Напротив шестёрки всегда единица, напротив пятёрки — двойка.","h2":"Это стандарт для честных кубиков во всём мире.","f":"Семёрка получается в парах 1+6, 2+5 и 3+4 — это балансирует центр тяжести кубика с вырезанными углублениями."},{"id":"WRD-02","q":"Почему пожарные вёдра в щитах часто делают конусной формы (с острым дном)?","a":"Чтобы их не утаскивали для хозяйственных нужд, плюс конус легче пробивает ледяную корку, быстрее черпает воду и дальше выплёскивает струю","h1":"Такое ведро невозможно поставить на пол — придётся держать в руках.","h2":"А ещё его проще сварить из одного листа жести.","f":"Главная бытовая причина в советских и мировых пожарных щитах была действительно прозаичной: обычные вёдра с плоским дном мгновенно исчезали со стендов."},{"id":"WRD-03","q":"Почему на большинстве современных футбольных мячей со времён 1970 года рисовали узор из чёрных пятиугольников и белых шестиугольников?","a":"Чтобы мяч было хорошо видно на чёрно-белых телевизорах (впервые — на ЧМ-1970 в Мексике, модель Adidas Telstar)","h1":"До 1970 года мячи были однотонными коричневыми или белыми.","h2":"Чёрные вставки помогали зрителям видеть вращение мяча на экране.","f":"Само название мяча Telstar — сокращение от Television Star («звезда телевидения»), как и первого спутника связи."},{"id":"WRD-04","q":"В какую сторону закручивается вода при сливе в раковине в Северном и Южном полушариях на самом деле?","a":"В любую (зависит от формы раковины и начального движения воды, а не от полушария)","h1":"Сила Кориолиса действительно закручивает огромные циклоны, но для раковины она ничтожно мала.","h2":"История про разное вращение в унитазах — популярный научный миф.","f":"Чтобы увидеть эффект Кориолиса в воде, нужен идеально симметричный бассейн, отстоявшийся без движения минимум сутки в закрытом помещении."},{"id":"WRD-05","q":"Какая единственная страна в мире имеет государственный флаг не прямоугольной (и не квадратной) формы?","a":"Непал","h1":"Горная страна в Гималаях, где находится Эверест.","h2":"Его флаг состоит из двух соединённых красных треугольников (вымпелов).","f":"В конституции Непала даже приведена точная геометрическая инструкция с циркулем и линейкой, как правильно начертить этот флаг."},{"id":"WRD-06","q":"Почему на клавиатуре калькулятора цифры 7-8-9 находятся вверху, а на кнопочном телефоне вверху 1-2-3?","a":"Калькуляторы унаследовали раскладку от механических арифмометров (где чаще нажимали 0 и нижние цифры), а в телефонах инженеры Bell Labs в 1960-х выяснили, что новичкам интуитивнее читать слева направо и сверху вниз","h1":"В 1960 году при переходе с дисковых телефонов на кнопочные провели целое исследование удобства.","h2":"На дисковом телефоне цифра 1 тоже была наверху.","f":"Кроме того, на телефонах рядом с цифрами размещали буквы ABC, DEF — и порядок 1-2-3 сверху вниз позволял читать алфавит естественно."},{"id":"WRD-07","q":"Сколько времени (примерно) занимает полная смена времён года — один оборот Плутона вокруг Солнца?","a":"248 земных лет","h1":"С момента его открытия в 1930 году он ещё не сделал даже половины круга!","h2":"Около двух с половиной столетий.","f":"Плутон завершит свой первый полный оборот с момента открытия только в 2178 году."},{"id":"WRD-08","q":"Почему иллюминаторы в пассажирских самолётах всегда делают со скруглёнными углами, а не прямоугольными?","a":"Чтобы избежать концентрации механических напряжений в острых углах фюзеляжа при перепадах давления","h1":"В 1950-х годах из-за квадратных окон в небе разрушились первые реактивные лайнеры De Havilland Comet.","h2":"Трещины усталости металла всегда начинались ровно в уголках прямоугольных рам.","f":"Трагическое расследование катастроф «Кометы» полностью изменило мировую авиационную инженерию и спасло миллионы пассажиров."},{"id":"WRD-09","q":"Какой цвет светофора (или маяка) лучше всего виден сквозь туман и дождь, поэтому именно его выбрали для запрещающего сигнала «Стоп»?","a":"Красный","h1":"У него самая большая длина волны в видимом спектре.","h2":"Поэтому он меньше всего рассеивается капельками воды и пылью в воздухе.","f":"По той же физической причине закатное Солнце кажется нам красным — синий свет успевает рассеяться в толстом слое атмосферы."},{"id":"WRD-10","q":"Зачем на многих старинных и современных джинсах пришит крошечный «пятый карман» внутри правого переднего кармана?","a":"Изначально (в 1873 году у Levi's) он предназначался для карманных часов на цепочке","h1":"Наручные часы тогда ещё не вошли в моду у рабочих и ковбоев.","h2":"Сегодня туда чаще кладут мелочь, флешки или кейс от AirPods.","f":"В каталогах Levi's этот элемент до сих пор официально называется watch pocket («часовой карман»)."}]}];
+
+// === OFFLINE QR CODE ENCODER (ISO/IEC 18004, Byte Mode, ECC M, Ver 1..14) ===
+const QR = (() => {
+  const TABLE = {
+    1:  [26,  10, 1, 16, 0, 0],
+    2:  [44,  16, 1, 28, 0, 0],
+    3:  [70,  26, 1, 44, 0, 0],
+    4:  [100, 18, 2, 32, 0, 0],
+    5:  [134, 24, 2, 43, 0, 0],
+    6:  [172, 16, 4, 27, 0, 0],
+    7:  [196, 18, 4, 31, 0, 0],
+    8:  [242, 22, 2, 38, 2, 39],
+    9:  [292, 22, 3, 36, 2, 37],
+    10: [346, 26, 4, 43, 1, 44],
+    11: [404, 30, 1, 50, 4, 51],
+    12: [466, 22, 6, 36, 2, 37],
+    13: [532, 22, 8, 37, 1, 38],
+    14: [581, 24, 4, 40, 5, 41]
+  };
+  const ALIGN = {
+    1:[], 2:[6,18], 3:[6,22], 4:[6,26], 5:[6,30], 6:[6,34],
+    7:[6,22,38], 8:[6,24,42], 9:[6,26,46], 10:[6,28,50],
+    11:[6,30,54], 12:[6,32,58], 13:[6,34,62], 14:[6,26,46,66]
+  };
+  const GF_EXP = new Uint8Array(512);
+  const GF_LOG = new Uint8Array(256);
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    GF_EXP[i] = x; GF_LOG[x] = i;
+    x <<= 1; if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+
+  const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+  const rsGenPoly = (deg) => {
+    let poly = [1];
+    for (let i = 0; i < deg; i++) {
+      const nxt = new Array(poly.length + 1).fill(0);
+      const root = GF_EXP[i];
+      for (let j = 0; j < poly.length; j++) {
+        nxt[j] ^= poly[j];
+        nxt[j + 1] ^= gfMul(poly[j], root);
+      }
+      poly = nxt;
+    }
+    return poly;
+  };
+  const rsEncode = (data, ecLen) => {
+    const gen = rsGenPoly(ecLen);
+    const res = data.concat(new Array(ecLen).fill(0));
+    for (let i = 0; i < data.length; i++) {
+      const c = res[i];
+      if (c !== 0) for (let j = 1; j < gen.length; j++) res[i + j] ^= gfMul(gen[j], c);
+    }
+    return res.slice(data.length);
+  };
+  const getFormatBits = (mask) => {
+    const data = mask; // ECC M = 00
+    let rem = data << 10;
+    for (let i = 4; i >= 0; i--) if ((rem >> (i + 10)) & 1) rem ^= (0x537 << i);
+    return ((data << 10) | rem) ^ 0x5412;
+  };
+  const getVersionBits = (ver) => {
+    let rem = ver << 12;
+    for (let i = 5; i >= 0; i--) if ((rem >> (i + 12)) & 1) rem ^= (0x1f25 << i);
+    return (ver << 12) | rem;
+  };
+  const utf8Bytes = (str) => {
+    if (typeof TextEncoder !== 'undefined') return Array.from(new TextEncoder().encode(str));
+    const out = [];
+    for (let i = 0; i < str.length; i++) {
+      let c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+      else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+    }
+    return out;
+  };
+
+  function encode(text) {
+    const bytes = utf8Bytes(text);
+    let ver = 0;
+    for (let v = 1; v <= 14; v++) {
+      const t = TABLE[v];
+      const cap = t[2] * t[3] + t[4] * t[5];
+      const cc = v <= 9 ? 8 : 16;
+      if (4 + cc + bytes.length * 8 <= cap * 8) { ver = v; break; }
+    }
+    if (!ver) throw new Error('QR payload too long');
+    const [, ecPer, g1b, g1d, g2b, g2d] = TABLE[ver];
+    const dataCap = g1b * g1d + g2b * g2d;
+    const ccBits = ver <= 9 ? 8 : 16;
+
+    const bits = [];
+    const pushBits = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(4, 4);
+    pushBits(bytes.length, ccBits);
+    for (const b of bytes) pushBits(b, 8);
+    pushBits(0, Math.min(4, dataCap * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    const cw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+      cw.push(v);
+    }
+    const pad = [0xec, 0x11];
+    for (let pi = 0; cw.length < dataCap; pi++) cw.push(pad[pi & 1]);
+
+    const dBlocks = [], eBlocks = [];
+    let idx = 0;
+    for (let i = 0; i < g1b; i++) { const b = cw.slice(idx, idx + g1d); idx += g1d; dBlocks.push(b); eBlocks.push(rsEncode(b, ecPer)); }
+    for (let i = 0; i < g2b; i++) { const b = cw.slice(idx, idx + g2d); idx += g2d; dBlocks.push(b); eBlocks.push(rsEncode(b, ecPer)); }
+
+    const inter = [];
+    const maxD = Math.max(...dBlocks.map(b => b.length));
+    for (let i = 0; i < maxD; i++) for (const b of dBlocks) if (i < b.length) inter.push(b[i]);
+    for (let i = 0; i < ecPer; i++) for (const b of eBlocks) inter.push(b[i]);
+
+    const size = ver * 4 + 17;
+    const mat = Array.from({ length: size }, () => new Uint8Array(size));
+    const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+    const setFunc = (r, c, v) => {
+      if (r >= 0 && r < size && c >= 0 && c < size) { mat[r][c] = v ? 1 : 0; isFunc[r][c] = 1; }
+    };
+    const drawFinder = (r0, c0) => {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const rr = r0 + r, cc = c0 + c;
+        if (rr >= 0 && rr < size && cc >= 0 && cc < size) {
+          const out = r >= 0 && r <= 6 && c >= 0 && c <= 6 && (r === 0 || r === 6 || c === 0 || c === 6);
+          const inn = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+          setFunc(rr, cc, out || inn);
+        }
+      }
+    };
+    drawFinder(0, 0); drawFinder(0, size - 7); drawFinder(size - 7, 0);
+    for (let i = 8; i < size - 8; i++) { setFunc(6, i, i % 2 === 0); setFunc(i, 6, i % 2 === 0); }
+
+    const pos = ALIGN[ver];
+    for (let ri = 0; ri < pos.length; ri++) {
+      for (let ci = 0; ci < pos.length; ci++) {
+        if ((ri === 0 && ci === 0) || (ri === 0 && ci === pos.length - 1) || (ri === pos.length - 1 && ci === 0)) continue;
+        const r = pos[ri], c = pos[ci];
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+          setFunc(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+        }
+      }
+    }
+    for (let i = 0; i < 9; i++) if (i !== 6) { setFunc(8, i, 0); setFunc(i, 8, 0); }
+    for (let i = 0; i < 8; i++) { setFunc(8, size - 1 - i, 0); setFunc(size - 1 - i, 8, 0); }
+    setFunc(size - 8, 8, 1);
+
+    if (ver >= 7) {
+      const vb = getVersionBits(ver);
+      for (let i = 0; i < 18; i++) {
+        const bit = (vb >> i) & 1;
+        const r = Math.floor(i / 3), c = size - 11 + (i % 3);
+        setFunc(r, c, bit); setFunc(c, r, bit);
+      }
+    }
+
+    const allBits = [];
+    for (const c of inter) for (let i = 7; i >= 0; i--) allBits.push((c >> i) & 1);
+    let bi = 0, up = true;
+    for (let col = size - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (let k = 0; k < size; k++) {
+        const row = up ? (size - 1 - k) : k;
+        for (let dc = 0; dc >= -1; dc--) {
+          const c = col + dc;
+          if (!isFunc[row][c]) mat[row][c] = bi < allBits.length ? allBits[bi++] : 0;
+        }
+      }
+      up = !up;
+    }
+
+    const maskFn = (m, r, c) => {
+      switch (m) {
+        case 0: return (r + c) % 2 === 0;
+        case 1: return r % 2 === 0;
+        case 2: return c % 3 === 0;
+        case 3: return (r + c) % 3 === 0;
+        case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+        case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+        default: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+      }
+    };
+    const coords1 = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
+    const coords2 = [[size-1,8],[size-2,8],[size-3,8],[size-4,8],[size-5,8],[size-6,8],[size-7,8],
+                     [8,size-8],[8,size-7],[8,size-6],[8,size-5],[8,size-4],[8,size-3],[8,size-2],[8,size-1]];
+
+    let bestGrid = null, bestPen = 1e9;
+    for (let m = 0; m < 8; m++) {
+      const g = mat.map(row => row.slice());
+      for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (!isFunc[r][c] && maskFn(m, r, c)) g[r][c] ^= 1;
+      const fb = getFormatBits(m);
+      for (let i = 0; i < 15; i++) {
+        const bit = (fb >> (14 - i)) & 1;
+        g[coords1[i][0]][coords1[i][1]] = bit;
+        g[coords2[i][0]][coords2[i][1]] = bit;
+      }
+      let pen = 0, dark = 0;
+      for (let r = 0; r < size; r++) {
+        let run = 1; dark += g[r][0];
+        for (let c = 1; c < size; c++) {
+          dark += g[r][c];
+          if (g[r][c] === g[r][c - 1]) { run++; if (run === 5) pen += 3; else if (run > 5) pen += 1; } else run = 1;
+        }
+      }
+      for (let c = 0; c < size; c++) {
+        let run = 1;
+        for (let r = 1; r < size; r++) {
+          if (g[r][c] === g[r - 1][c]) { run++; if (run === 5) pen += 3; else if (run > 5) pen += 1; } else run = 1;
+        }
+      }
+      for (let r = 0; r < size - 1; r++) for (let c = 0; c < size - 1; c++) {
+        const v = g[r][c]; if (v === g[r][c+1] && v === g[r+1][c] && v === g[r+1][c+1]) pen += 3;
+      }
+      pen += Math.floor(Math.abs(Math.floor(dark * 100 / (size * size)) - 50) / 5) * 10;
+      if (pen < bestPen) { bestPen = pen; bestGrid = g; }
+    }
+    return bestGrid;
+  }
+
+  function drawToCanvas(canvas, text, pxSize = 260) {
+    const grid = encode(text);
+    const n = grid.length;
+    const quiet = 3;
+    const total = n + quiet * 2;
+    const cell = Math.max(2, Math.floor(pxSize / total));
+    const actual = cell * total;
+    canvas.width = actual;
+    canvas.height = actual;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, actual, actual);
+    ctx.fillStyle = '#0b0f1c';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (grid[r][c]) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+      }
+    }
+  }
+  return { encode, drawToCanvas };
+})();
+
+
+// === DETERMINISTIC PRNG + FQUIZ2 SYNC CODEC (IDENTICAL ON TV & PHONE) ===
+const SPECIALS = {
+  FREEBIE: { code:'FREEBIE', icon:'🎁', name:'Халява!', color:'#22c55e', desc:'Подарок судьбы! Игрок получает бонусные очки просто так, без вопроса!' },
+  CAT:     { code:'CAT',     icon:'🐱', name:'Кот в мешке', color:'#f59e0b', desc:'Вопрос нужно обязательно передать другому игроку на свой выбор!' },
+  DOUBLE:  { code:'DOUBLE',  icon:'⚡', name:'Двойная ставка ×2', color:'#38bdf8', desc:'Стоимость этого вопроса удваивается! Но и риск ошибки выше.' },
+  STEAL:   { code:'STEAL',   icon:'🕵️', name:'Кража очков', color:'#a855f7', desc:'При верном ответе игрок забирает половину номинала у выбранного соперника!' },
+  AUCTION: { code:'AUCTION', icon:'🔨', name:'Аукцион', color:'#fb923c', desc:'Игроки торгуются! Право ответа достаётся тому, кто сделает самую высокую ставку.' },
+  BLACK:   { code:'BLACK',   icon:'💀', name:'Чёрная метка!', color:'#ef4444', desc:'РЕДЧАЙШАЯ ЛОВУШКА! Все набранные очки открывшего игрока сгорают до нуля!' }
+};
+
+function hashSeed(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = t + Math.imul(t ^ (t >>> 7), 61 | t) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function randomSeed() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+const B64U = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+// Pack 15 masks (each 10-bit = which of 10 questions selected) -> 25 base64url chars
+function packMasks(masks15) {
+  let bits = '';
+  for (let i = 0; i < 15; i++) {
+    const m = (masks15[i] || 0) & 0x3FF;
+    bits += m.toString(2).padStart(10, '0');
+  }
+  let out = '';
+  for (let i = 0; i < 150; i += 6) {
+    out += B64U[parseInt(bits.slice(i, i + 6), 2)];
+  }
+  return out;
+}
+
+function unpackMasks(str25) {
+  if (!str25 || str25.length !== 25) return null;
+  let bits = '';
+  for (let i = 0; i < 25; i++) {
+    const v = B64U.indexOf(str25[i]);
+    if (v < 0) return null;
+    bits += v.toString(2).padStart(6, '0');
+  }
+  const masks = [];
+  for (let i = 0; i < 15; i++) {
+    masks.push(parseInt(bits.slice(i * 10, i * 10 + 10), 2));
+  }
+  return masks;
+}
+
+// Compute question selection masks (preferring unplayedIds from localStorage on TV)
+function computeMasksForConfig(roundCats, qCount, seed, playedSet) {
+  const rng = mulberry32(hashSeed(seed + '|MASKS'));
+  const all15 = [...roundCats[0], ...roundCats[1], ...roundCats[2]];
+  const masks = [];
+  for (let idx = 0; idx < 15; idx++) {
+    const cat = QUIZ_DATA[all15[idx]];
+    // Bucket indices 0..9 by difficulty progression, prioritizing unplayed
+    const indices = [0,1,2,3,4,5,6,7,8,9];
+    const unplayed = indices.filter(i => !playedSet.has(cat.questions[i].id));
+    let chosen = [];
+    if (unplayed.length >= qCount) {
+      // Spread chosen evenly across difficulty spectrum of unplayed
+      if (unplayed.length === qCount) {
+        chosen = unplayed.slice();
+      } else {
+        // Stratified sampling with deterministic jitter so difficulty grows smoothly
+        const step = unplayed.length / qCount;
+        for (let k = 0; k < qCount; k++) {
+          const lo = Math.floor(k * step);
+          const hi = Math.max(lo, Math.floor((k + 1) * step) - 1);
+          const pick = lo + Math.floor(rng() * (hi - lo + 1));
+          chosen.push(unplayed[pick]);
+        }
+      }
+    } else {
+      // Take all unplayed + fill rest from played spread across missing tiers
+      chosen = unplayed.slice();
+      const played = indices.filter(i => playedSet.has(cat.questions[i].id));
+      // Deterministic shuffle of played
+      for (let i = played.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [played[i], played[j]] = [played[j], played[i]];
+      }
+      while (chosen.length < qCount && played.length) chosen.push(played.shift());
+      chosen.sort((a, b) => a - b);
+    }
+    let mask = 0;
+    for (const qIdx of chosen) mask |= (1 << qIdx);
+    masks.push(mask);
+  }
+  return masks;
+}
+
+// Encode compact FQUIZ2 payload
+function encodeSyncPayload(cfg) {
+  // cfg: { seed, qCount, roundMult, specials, curRound, roundCats: [[5],[5],[5]], masks15: [15] }
+  const flags = (cfg.specials ? 1 : 0) | (cfg.roundMult ? 2 : 0);
+  const c0 = cfg.roundCats[0].join(',');
+  const c1 = cfg.roundCats[1].join(',');
+  const c2 = cfg.roundCats[2].join(',');
+  const mStr = packMasks(cfg.masks15);
+  return `FQUIZ2|${cfg.seed}|${cfg.qCount}|${cfg.curRound}|${flags}|${c0}|${c1}|${c2}|${mStr}`;
+}
+
+// Decode FQUIZ2 payload (works on raw string OR full URL containing ?sync=... or #sync=...)
+function decodeSyncPayload(rawInput) {
+  if (!rawInput) return null;
+  let str = String(rawInput).trim();
+  // Extract from URL if needed
+  const mUrl = str.match(/[?&#]sync=([^&#\s]+)/i);
+  if (mUrl) {
+    try { str = decodeURIComponent(mUrl[1]); } catch(e) { str = mUrl[1]; }
+  }
+  const idx = str.indexOf('FQUIZ2|');
+  if (idx >= 0) str = str.slice(idx);
+  const parts = str.split('|');
+  if (parts.length !== 9 || parts[0] !== 'FQUIZ2') return null;
+  const seed = parts[1].toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  const qCount = parseInt(parts[2], 10);
+  const curRound = parseInt(parts[3], 10);
+  const flags = parseInt(parts[4], 10);
+  const r0 = parts[5].split(',').map(Number);
+  const r1 = parts[6].split(',').map(Number);
+  const r2 = parts[7].split(',').map(Number);
+  const masks15 = unpackMasks(parts[8]);
+  if (!seed || isNaN(qCount) || qCount < 5 || qCount > 8) return null;
+  if ([r0, r1, r2].some(r => r.length !== 5 || r.some(x => isNaN(x) || x < 0 || x >= QUIZ_DATA.length))) return null;
+  if (!masks15) return null;
+  return {
+    seed,
+    qCount,
+    curRound: Math.min(3, Math.max(1, curRound || 1)),
+    specials: Boolean(flags & 1),
+    roundMult: Boolean(flags & 2),
+    roundCats: [r0, r1, r2],
+    masks15
+  };
+}
+
+// Build deterministic 3-round game structure (100% identical on TV and Host Mobile!)
+function buildGameRounds(cfg) {
+  const rounds = [];
+  const rng = mulberry32(hashSeed(cfg.seed + '|SPECIALS'));
+  // Rare Black Mark: 45% chance to appear ONCE across the entire 3-round game (~1.5% per cell!)
+  const hasBlackMark = cfg.specials && (rng() < 0.45);
+  const blackRound = hasBlackMark ? Math.floor(rng() * 3) : -1;
+
+  for (let r = 0; r < 3; r++) {
+    const mult = cfg.roundMult ? (r + 1) : 1;
+    const catIndices = cfg.roundCats[r];
+    const rows = [];
+    for (let rowIdx = 0; rowIdx < 5; rowIdx++) {
+      const cIdx = catIndices[rowIdx];
+      const cat = QUIZ_DATA[cIdx];
+      const mask = cfg.masks15[r * 5 + rowIdx];
+      const pickedQs = [];
+      for (let qi = 0; qi < 10; qi++) {
+        if ((mask >> qi) & 1) pickedQs.push(cat.questions[qi]);
+      }
+      // Fallback safety if mask somehow has fewer bits
+      for (let qi = 0; qi < 10 && pickedQs.length < cfg.qCount; qi++) {
+        if (!pickedQs.includes(cat.questions[qi])) pickedQs.push(cat.questions[qi]);
+      }
+      const cells = pickedQs.slice(0, cfg.qCount).map((qObj, colIdx) => ({
+        row: rowIdx,
+        col: colIdx,
+        catIdx: cIdx,
+        catName: cat.name,
+        catIcon: cat.icon,
+        basePrice: (colIdx + 1) * 100 * mult,
+        question: qObj,
+        special: null,
+        used: false
+      }));
+      rows.push({ catIdx: cIdx, icon: cat.icon, name: cat.name, cells });
+    }
+
+    // Place deterministic special events in this round
+    if (cfg.specials) {
+      const coords = [];
+      for (let ri = 0; ri < 5; ri++) for (let ci = 0; ci < cfg.qCount; ci++) coords.push([ri, ci]);
+      for (let i = coords.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [coords[i], coords[j]] = [coords[j], coords[i]];
+      }
+      // 4-5 fun specials per round
+      const pool = ['FREEBIE', 'CAT', 'DOUBLE', 'STEAL', 'AUCTION'];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const count = Math.min(4, coords.length);
+      for (let k = 0; k < count; k++) {
+        const [ri, ci] = coords[k];
+        rows[ri].cells[ci].special = pool[k];
+      }
+      // Rare Black Mark placed on a mid/high tile (col >= 1) in its chosen round
+      if (r === blackRound) {
+        const candidate = coords.slice(count).find(([ri, ci]) => ci >= 1);
+        if (candidate) rows[candidate[0]].cells[candidate[1]].special = 'BLACK';
+      }
+    }
+    rounds.push({ roundNum: r + 1, mult, rows });
+  }
+  return rounds;
+}
+
+
+// === WEB AUDIO SFX ===
+let soundEnabled = true;
+let audioCtx = null;
+function beep(freq, dur = 0.08, type = 'sine', vol = 0.14, delay = 0) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(audioCtx.currentTime + delay);
+    o.stop(audioCtx.currentTime + delay + dur);
+  } catch(e) {}
+}
+const sfx = {
+  move: () => beep(520, 0.04, 'triangle', 0.07),
+  ok: () => { beep(660, 0.07, 'sine', 0.12); beep(880, 0.09, 'sine', 0.12, 0.06); },
+  back: () => beep(340, 0.07, 'triangle', 0.09),
+  reveal: () => { beep(523, 0.1, 'sine', 0.13); beep(659, 0.1, 'sine', 0.13, 0.08); beep(784, 0.18, 'sine', 0.15, 0.16); },
+  special: () => { beep(587, 0.1, 'triangle', 0.16); beep(784, 0.1, 'triangle', 0.16, 0.09); beep(1046, 0.24, 'triangle', 0.18, 0.18); },
+  black: () => { beep(220, 0.22, 'sawtooth', 0.16); beep(165, 0.25, 'sawtooth', 0.16, 0.20); beep(110, 0.45, 'sawtooth', 0.18, 0.42); },
+  tick: () => beep(900, 0.03, 'square', 0.05),
+  timeup: () => { beep(440, 0.18, 'sawtooth', 0.16); beep(330, 0.35, 'sawtooth', 0.16, 0.2); }
+};
+
+// === PERSISTENT PLAYED HISTORY ===
+const LS_HIST = 'fquiz_tv_played_v2';
+const LS_URL = 'fquiz_tv_host_url_v2';
+const LS_QRMODE = 'fquiz_tv_qrmode_v2';
+
+function loadPlayedSet() {
+  try { return new Set(JSON.parse(localStorage.getItem(LS_HIST) || '[]')); } catch(e) { return new Set(); }
+}
+function savePlayedSet(set) {
+  try { localStorage.setItem(LS_HIST, JSON.stringify(Array.from(set))); } catch(e) {}
+}
+let playedSet = loadPlayedSet();
+
+function getDefaultHostUrl() {
+  const saved = localStorage.getItem(LS_URL);
+  if (saved !== null) return saved;
+  return (window.DEFAULT_HOST_URL || '').trim();
+}
+let customHostUrl = getDefaultHostUrl();
+let qrModeUrl = localStorage.getItem(LS_QRMODE) !== 'code'; // true = URL+sync, false = pure code
+
+// === APP STATE ===
+let cfg = {
+  seed: randomSeed(),
+  qCount: 6,
+  roundMult: true,
+  specials: true,
+  curRound: 1,
+  roundCats: [[0,1,2,3,4], [5,6,7,8,9], [10,11,12,13,14]],
+  masks15: []
+};
+let editingRound = 0; // 0, 1, 2
+let rounds = [];
+let activeScreen = 'setup'; // 'setup' | 'board'
+let activeModal = null;     // null | 'special' | 'question' | 'qr' | 'round'
+let currentCell = null;
+
+// Timer state
+let timerMax = 45, timerLeft = 45, timerRunning = false, timerIv = null;
+
+// Pick 15 fresh categories (3 rounds x 5) prioritizing least-played categories
+function autoPickFreshGame() {
+  cfg.seed = randomSeed();
+  const catScores = QUIZ_DATA.map((c, idx) => {
+    const playedCnt = c.questions.filter(q => playedSet.has(q.id)).length;
+    return { idx, playedCnt, r: Math.random() };
+  });
+  catScores.sort((a, b) => (a.playedCnt - b.playedCnt) || (a.r - b.r));
+  const picked = catScores.slice(0, 15).map(x => x.idx);
+  // Shuffle the 15 across the 3 rounds
+  for (let i = picked.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+  cfg.roundCats = [picked.slice(0,5), picked.slice(5,10), picked.slice(10,15)];
+  cfg.curRound = 1;
+  refreshMasksAndQR();
+}
+
+function refreshMasksAndQR() {
+  cfg.masks15 = computeMasksForConfig(cfg.roundCats, cfg.qCount, cfg.seed, playedSet);
+  updateQRVisuals();
+}
+
+function buildQRText() {
+  const payload = encodeSyncPayload(cfg);
+  const base = (customHostUrl || '').trim();
+  if (qrModeUrl && base) {
+    const sep = base.includes('?') ? '&' : '?';
+    return base + sep + 'sync=' + encodeURIComponent(payload);
+  }
+  return payload;
+}
+
+function updateQRVisuals() {
+  const txt = buildQRText();
+  const hasUrl = qrModeUrl && Boolean((customHostUrl || '').trim());
+  document.getElementById('setup-seed').textContent = cfg.seed;
+  document.getElementById('board-seed').textContent = cfg.seed;
+  document.getElementById('qr-modal-seed').textContent = cfg.seed;
+  document.getElementById('setup-sync-mode').textContent = hasUrl
+    ? 'Камера телефона сразу откроет Пульт ведущего'
+    : 'Офлайн-код синхронизации (вставьте в Пульте)';
+  document.getElementById('btn-qr-mode').textContent = hasUrl ? 'Режим: Авто-ссылка' : 'Режим: Только код';
+  document.getElementById('qr-payload-preview').textContent = txt;
+  try {
+    QR.drawToCanvas(document.getElementById('qr-mini'), txt, 240);
+    QR.drawToCanvas(document.getElementById('qr-giant'), txt, 420);
+  } catch(e) { console.error(e); }
+}
+
+// === RENDER SETUP ===
+function renderSetup() {
+  document.getElementById('btn-qcount').textContent = `Вопросов: ${cfg.qCount}`;
+  document.getElementById('btn-mult').textContent = cfg.roundMult ? 'Очки: ×1 / ×2 / ×3' : 'Очки: Обычные (×1)';
+  document.getElementById('btn-spec').textContent = cfg.specials ? 'Спец-ячейки: Вкл' : 'Спец-ячейки: Выкл';
+  document.getElementById('btn-sound').textContent = soundEnabled ? '🔊 Звук: Вкл' : '🔇 Звук: Выкл';
+  document.getElementById('setup-hist-stat').textContent = `Сыграно ранее: ${playedSet.size} из ${QUIZ_DATA.length * 10} вопросов`;
+
+  for (let r = 0; r < 3; r++) {
+    const tab = document.getElementById('tab-r' + r);
+    tab.textContent = `Раунд ${r + 1} (${cfg.roundCats[r].length}/5)`;
+    tab.classList.toggle('active-tab', editingRound === r);
+  }
+  document.getElementById('round-pick-hint').textContent = `Выберите 5 категорий для Раунда ${editingRound + 1} (без повторов)`;
+
+  const grid = document.getElementById('setup-cat-grid');
+  grid.innerHTML = '';
+  QUIZ_DATA.forEach((cat, idx) => {
+    const el = document.createElement('div');
+    el.className = 'cat-chip focusable';
+    el.dataset.catIdx = idx;
+    let ownerRound = -1;
+    for (let r = 0; r < 3; r++) if (cfg.roundCats[r].includes(idx)) ownerRound = r;
+    if (ownerRound === editingRound) el.classList.add('sel-cur');
+    else if (ownerRound >= 0) el.classList.add('sel-other');
+
+    const freshCnt = cat.questions.filter(q => !playedSet.has(q.id)).length;
+    const badge = ownerRound >= 0 ? `Р${ownerRound + 1}` : `${freshCnt}/10`;
+    el.innerHTML = `<span class="ci">${cat.icon}</span><span class="cn">${cat.name}</span><span class="cb">${badge}</span>`;
+    el.onclick = () => toggleCategory(idx);
+    grid.appendChild(el);
+  });
+  updateQRVisuals();
+  rebuildNavFocus();
+}
+
+function toggleCategory(idx) {
+  sfx.ok();
+  const cur = cfg.roundCats[editingRound];
+  const pos = cur.indexOf(idx);
+  if (pos >= 0) {
+    cur.splice(pos, 1);
+  } else {
+    // Remove from any other round if present so categories never duplicate!
+    for (let r = 0; r < 3; r++) {
+      if (r !== editingRound) {
+        const p = cfg.roundCats[r].indexOf(idx);
+        if (p >= 0) cfg.roundCats[r].splice(p, 1);
+      }
+    }
+    if (cur.length >= 5) cur.shift();
+    cur.push(idx);
+  }
+  refreshMasksAndQR();
+  renderSetup();
+  // Keep focus on the clicked category chip
+  const chip = document.querySelector(`.cat-chip[data-cat-idx="${idx}"]`);
+  if (chip) setFocusedEl(chip);
+}
+
+function startGame() {
+  // Ensure every round has 5 unique categories
+  const used = new Set();
+  for (let r = 0; r < 3; r++) cfg.roundCats[r].forEach(c => used.add(c));
+  for (let r = 0; r < 3; r++) {
+    while (cfg.roundCats[r].length < 5) {
+      for (let i = 0; i < QUIZ_DATA.length; i++) {
+        if (!used.has(i)) { cfg.roundCats[r].push(i); used.add(i); break; }
+      }
+    }
+  }
+  cfg.curRound = 1;
+  refreshMasksAndQR();
+  rounds = buildGameRounds(cfg);
+  activeScreen = 'board';
+  document.getElementById('screen-setup').classList.add('hidden');
+  document.getElementById('screen-board').classList.remove('hidden');
+  sfx.reveal();
+  renderBoard();
+}
+
+// === RENDER GAME BOARD ===
+function renderBoard() {
+  const rObj = rounds[cfg.curRound - 1];
+  document.getElementById('board-round-badge').textContent = cfg.curRound;
+  document.getElementById('board-title').textContent = `Раунд ${cfg.curRound} из 3`;
+  document.getElementById('board-sub').textContent = cfg.roundMult
+    ? `Множитель очков: ×${rObj.mult} · Ведущий управляет очками с телефона`
+    : 'Выберите категорию и стоимость вопроса пультом';
+  document.getElementById('btn-next-round').textContent = cfg.curRound < 3 ? '⏭ След. раунд' : '🏆 Завершить';
+
+  let rem = 0;
+  const grid = document.getElementById('board-grid');
+  grid.innerHTML = '';
+  const colTemplate = `23vw repeat(${cfg.qCount}, 1fr)`;
+
+  rObj.rows.forEach((row, rIdx) => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'board-row';
+    rowEl.style.gridTemplateColumns = colTemplate;
+
+    const catEl = document.createElement('div');
+    catEl.className = 'row-cat';
+    catEl.innerHTML = `<span class="ri">${row.icon}</span><span class="rn">${row.name}</span>`;
+    rowEl.appendChild(catEl);
+
+    row.cells.forEach((cell, cIdx) => {
+      if (!cell.used) rem++;
+      const tile = document.createElement('div');
+      tile.className = 'tile focusable' + (cell.used ? ' used' : '');
+      tile.dataset.r = rIdx; tile.dataset.c = cIdx;
+      tile.innerHTML = `<span>${cell.basePrice}</span>`;
+      tile.onclick = () => onTileClick(cell);
+      rowEl.appendChild(tile);
+    });
+    grid.appendChild(rowEl);
+  });
+  document.getElementById('board-rem').textContent = `Осталось: ${rem}`;
+  updateQRVisuals();
+  rebuildNavFocus();
+}
+
+function onTileClick(cell) {
+  if (cell.used) { sfx.back(); return; }
+  currentCell = cell;
+  if (cell.special) {
+    showSpecialModal(cell);
+  } else {
+    sfx.ok();
+    showQuestionModal(cell);
+  }
+}
+
+function showSpecialModal(cell) {
+  const sp = SPECIALS[cell.special];
+  activeModal = 'special';
+  document.getElementById('sp-icon').textContent = sp.icon;
+  document.getElementById('sp-title').textContent = sp.name;
+  document.getElementById('sp-title').style.color = sp.color;
+  document.getElementById('sp-desc').textContent = sp.desc;
+  const bonusEl = document.getElementById('sp-bonus');
+  if (cell.special === 'FREEBIE') {
+    bonusEl.textContent = `+${cell.basePrice} очков без вопроса!`;
+    bonusEl.classList.remove('hidden');
+    sfx.special();
+  } else if (cell.special === 'BLACK') {
+    bonusEl.textContent = 'СЧЁТ ИГРОКА ОБНУЛЯЕТСЯ → 0';
+    bonusEl.style.color = '#ef4444';
+    bonusEl.classList.remove('hidden');
+    sfx.black();
+  } else {
+    bonusEl.classList.add('hidden');
+    bonusEl.style.color = 'var(--gold)';
+    sfx.special();
+  }
+  const btn = document.getElementById('btn-sp-ok');
+  btn.textContent = (cell.special === 'FREEBIE' || cell.special === 'BLACK') ? 'Принять и закрыть ячейку' : 'Открыть вопрос ▶';
+  document.getElementById('modal-special').classList.remove('hidden');
+  rebuildNavFocus();
+}
+
+function onSpecialContinue() {
+  document.getElementById('modal-special').classList.add('hidden');
+  if (!currentCell) return;
+  if (currentCell.special === 'FREEBIE' || currentCell.special === 'BLACK') {
+    markCellPlayed(currentCell);
+    activeModal = null;
+    renderBoard();
+    checkRoundDone();
+  } else {
+    showQuestionModal(currentCell);
+  }
+}
+
+function showQuestionModal(cell) {
+  activeModal = 'question';
+  const effPrice = cell.special === 'DOUBLE' ? cell.basePrice * 2 : cell.basePrice;
+  document.getElementById('q-cat').textContent = `${cell.catIcon} ${cell.catName}`;
+  document.getElementById('q-id').textContent = '#' + cell.question.id;
+  document.getElementById('q-price').textContent = effPrice + ' очков';
+  document.getElementById('q-text').textContent = cell.question.q;
+  document.getElementById('q-answer').textContent = cell.question.a;
+  document.getElementById('q-fact').textContent = cell.question.f;
+  document.getElementById('q-answer-box').classList.add('hidden');
+
+  const spBanner = document.getElementById('q-spec-banner');
+  if (cell.special && SPECIALS[cell.special]) {
+    const sp = SPECIALS[cell.special];
+    spBanner.textContent = `${sp.icon} ${sp.name}: ${sp.desc}`;
+    spBanner.style.background = sp.color + '22';
+    spBanner.style.borderColor = sp.color;
+    spBanner.style.color = '#fff';
+    spBanner.classList.remove('hidden');
+  } else {
+    spBanner.classList.add('hidden');
+  }
+
+  timerMax = effPrice >= 500 ? 60 : 45;
+  resetTimer(true);
+  document.getElementById('modal-question').classList.remove('hidden');
+  rebuildNavFocus();
+  setFocusedEl(document.getElementById('btn-q-reveal'));
+}
+
+function updateTimerUI() {
+  const m = String(Math.floor(timerLeft / 60)).padStart(2, '0');
+  const s = String(timerLeft % 60).padStart(2, '0');
+  document.getElementById('timer-num').textContent = `${m}:${s}`;
+  document.getElementById('timer-fill').style.width = `${(timerLeft / timerMax) * 100}%`;
+  document.getElementById('btn-q-timer').textContent = timerRunning ? '⏸ Пауза' : '▶ Старт';
+}
+
+function resetTimer(autoStart = false) {
+  clearInterval(timerIv);
+  timerLeft = timerMax;
+  timerRunning = autoStart;
+  updateTimerUI();
+  if (autoStart) startTimerLoop();
+}
+
+function toggleTimer() {
+  sfx.ok();
+  timerRunning = !timerRunning;
+  clearInterval(timerIv);
+  if (timerRunning && timerLeft > 0) startTimerLoop();
+  updateTimerUI();
+}
+
+function startTimerLoop() {
+  clearInterval(timerIv);
+  timerIv = setInterval(() => {
+    if (!timerRunning) return;
+    timerLeft--;
+    if (timerLeft <= 5 && timerLeft > 0) sfx.tick();
+    if (timerLeft <= 0) {
+      timerLeft = 0; timerRunning = false; clearInterval(timerIv);
+      sfx.timeup();
+    }
+    updateTimerUI();
+  }, 1000);
+}
+
+function revealAnswer() {
+  sfx.reveal();
+  timerRunning = false; clearInterval(timerIv); updateTimerUI();
+  document.getElementById('q-answer-box').classList.remove('hidden');
+  setFocusedEl(document.getElementById('btn-q-close'));
+}
+
+function markCellPlayed(cell) {
+  cell.used = true;
+  if (cell.special !== 'FREEBIE' && cell.special !== 'BLACK') {
+    playedSet.add(cell.question.id);
+    savePlayedSet(playedSet);
+  }
+}
+
+function closeQuestionModal() {
+  clearInterval(timerIv); timerRunning = false;
+  document.getElementById('modal-question').classList.add('hidden');
+  if (currentCell) markCellPlayed(currentCell);
+  const lastR = currentCell ? currentCell.row : 0;
+  const lastC = currentCell ? currentCell.col : 0;
+  currentCell = null;
+  activeModal = null;
+  renderBoard();
+  // Focus nearest unused tile
+  const sameTile = document.querySelector(`.tile[data-r="${lastR}"][data-c="${lastC}"]`);
+  if (sameTile) setFocusedEl(sameTile);
+  checkRoundDone();
+}
+
+function checkRoundDone() {
+  const rObj = rounds[cfg.curRound - 1];
+  const anyLeft = rObj.rows.some(row => row.cells.some(c => !c.used));
+  if (!anyLeft) showRoundModal();
+}
+
+function showRoundModal() {
+  activeModal = 'round';
+  const isFinal = cfg.curRound >= 3;
+  document.getElementById('mr-icon').textContent = isFinal ? '🏆' : '🎉';
+  document.getElementById('mr-title').textContent = isFinal ? 'Викторина завершена!' : `Раунд ${cfg.curRound} завершён!`;
+  document.getElementById('mr-desc').textContent = isFinal
+    ? 'Потрясающая игра! Ведущий открывает итоговый подиум и вручает семейные номинации.'
+    : `Готовы перейти к Раунду ${cfg.curRound + 1}? Впереди 5 совершенно новых категорий!`;
+  const btnNext = document.getElementById('btn-mr-next');
+  btnNext.textContent = isFinal ? '🎲 Новая игра' : `Перейти к Раунду ${cfg.curRound + 1} ▶`;
+  document.getElementById('modal-round').classList.remove('hidden');
+  sfx.reveal();
+  rebuildNavFocus();
+}
+
+function openQRModal() {
+  activeModal = 'qr';
+  document.getElementById('qr-url-input').value = customHostUrl;
+  document.getElementById('qr-custom-url-wrap').classList.add('hidden');
+  updateQRVisuals();
+  document.getElementById('modal-qr').classList.remove('hidden');
+  sfx.ok();
+  rebuildNavFocus();
+  setFocusedEl(document.getElementById('btn-qr-close'));
+}
+
+function closeQRModal() {
+  document.getElementById('modal-qr').classList.add('hidden');
+  setInputMode(false);
+  activeModal = null;
+  sfx.back();
+  rebuildNavFocus();
+}
+
+function setInputMode(on) {
+  if (window.AndroidBridge && window.AndroidBridge.setInputMode) {
+    try { window.AndroidBridge.setInputMode(Boolean(on)); } catch(e) {}
+  }
+}
+
+// === BUTTON EVENTS ===
+document.getElementById('btn-sound').onclick = () => { soundEnabled = !soundEnabled; renderSetup(); sfx.ok(); };
+document.getElementById('btn-reset-hist').onclick = () => {
+  playedSet.clear(); savePlayedSet(playedSet); autoPickFreshGame(); renderSetup(); sfx.special();
+};
+document.getElementById('btn-qcount').onclick = () => {
+  cfg.qCount = cfg.qCount >= 8 ? 5 : cfg.qCount + 1;
+  refreshMasksAndQR(); renderSetup(); sfx.ok();
+};
+document.getElementById('btn-mult').onclick = () => {
+  cfg.roundMult = !cfg.roundMult;
+  refreshMasksAndQR(); renderSetup(); sfx.ok();
+};
+document.getElementById('btn-spec').onclick = () => {
+  cfg.specials = !cfg.specials;
+  refreshMasksAndQR(); renderSetup(); sfx.ok();
+};
+document.getElementById('btn-auto-pick').onclick = () => { autoPickFreshGame(); renderSetup(); sfx.special(); };
+for (let r = 0; r < 3; r++) {
+  document.getElementById('tab-r' + r).onclick = () => { editingRound = r; renderSetup(); sfx.ok(); };
+}
+document.getElementById('btn-qr-big').onclick = openQRModal;
+document.getElementById('btn-start-game').onclick = startGame;
+document.getElementById('btn-board-qr').onclick = openQRModal;
+document.getElementById('btn-next-round').onclick = () => { sfx.ok(); showRoundModal(); };
+document.getElementById('btn-back-menu').onclick = () => {
+  sfx.back(); activeScreen = 'setup';
+  document.getElementById('screen-board').classList.add('hidden');
+  document.getElementById('screen-setup').classList.remove('hidden');
+  renderSetup();
+};
+document.getElementById('btn-sp-ok').onclick = onSpecialContinue;
+document.getElementById('btn-q-timer').onclick = toggleTimer;
+document.getElementById('btn-q-reset').onclick = () => { sfx.ok(); resetTimer(true); };
+document.getElementById('btn-q-reveal').onclick = revealAnswer;
+document.getElementById('btn-q-close').onclick = closeQuestionModal;
+document.getElementById('btn-qr-mode').onclick = () => {
+  qrModeUrl = !qrModeUrl;
+  localStorage.setItem(LS_QRMODE, qrModeUrl ? 'url' : 'code');
+  updateQRVisuals(); sfx.ok();
+};
+document.getElementById('btn-qr-editurl').onclick = () => {
+  const w = document.getElementById('qr-custom-url-wrap');
+  const show = w.classList.contains('hidden');
+  w.classList.toggle('hidden', !show);
+  if (show) {
+    const inp = document.getElementById('qr-url-input');
+    inp.focus(); setInputMode(true);
+  } else {
+    setInputMode(false);
+  }
+  sfx.ok();
+};
+document.getElementById('qr-url-input').oninput = (e) => {
+  customHostUrl = e.target.value.trim();
+  localStorage.setItem(LS_URL, customHostUrl);
+  qrModeUrl = true;
+  localStorage.setItem(LS_QRMODE, 'url');
+  updateQRVisuals();
+};
+document.getElementById('qr-url-input').onblur = () => setInputMode(false);
+document.getElementById('btn-qr-close').onclick = closeQRModal;
+document.getElementById('btn-mr-next').onclick = () => {
+  document.getElementById('modal-round').classList.add('hidden');
+  activeModal = null;
+  if (cfg.curRound < 3) {
+    cfg.curRound++;
+    sfx.special();
+    renderBoard();
+  } else {
+    autoPickFreshGame();
+    activeScreen = 'setup';
+    document.getElementById('screen-board').classList.add('hidden');
+    document.getElementById('screen-setup').classList.remove('hidden');
+    renderSetup();
+  }
+};
+document.getElementById('btn-mr-menu').onclick = () => {
+  document.getElementById('modal-round').classList.add('hidden');
+  activeModal = null; activeScreen = 'setup';
+  document.getElementById('screen-board').classList.add('hidden');
+  document.getElementById('screen-setup').classList.remove('hidden');
+  renderSetup();
+};
+
+// === SPATIAL D-PAD ENGINE (GEOMETRY-BASED — SILKY ON ANY TV REMOTE!) ===
+let focusedEl = null;
+
+function getActiveScope() {
+  if (activeModal === 'special') return document.getElementById('modal-special');
+  if (activeModal === 'question') return document.getElementById('modal-question');
+  if (activeModal === 'qr') return document.getElementById('modal-qr');
+  if (activeModal === 'round') return document.getElementById('modal-round');
+  return activeScreen === 'board' ? document.getElementById('screen-board') : document.getElementById('screen-setup');
+}
+
+function getFocusables() {
+  const scope = getActiveScope();
+  return Array.from(scope.querySelectorAll('.focusable')).filter(el => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && !el.closest('.hidden');
+  });
+}
+
+function setFocusedEl(el) {
+  if (focusedEl) focusedEl.classList.remove('focused');
+  focusedEl = el;
+  if (focusedEl) {
+    focusedEl.classList.add('focused');
+    focusedEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+function rebuildNavFocus() {
+  const list = getFocusables();
+  if (!list.length) return;
+  if (!focusedEl || !list.includes(focusedEl)) {
+    // Prefer Start button on setup or first unused tile on board
+    let pref = list[0];
+    if (!activeModal && activeScreen === 'setup') pref = document.getElementById('btn-start-game');
+    if (!activeModal && activeScreen === 'board') {
+      pref = list.find(el => el.classList.contains('tile') && !el.classList.contains('used')) || list.find(el => el.classList.contains('tile')) || list[0];
+    }
+    setFocusedEl(pref);
+  }
+}
+
+function moveSpatial(dir) {
+  const list = getFocusables();
+  if (!list.length) return;
+  if (!focusedEl || !list.includes(focusedEl)) { rebuildNavFocus(); return; }
+
+  const cur = focusedEl.getBoundingClientRect();
+  const cx = cur.left + cur.width / 2;
+  const cy = cur.top + cur.height / 2;
+
+  let best = null, bestScore = Infinity;
+  for (const el of list) {
+    if (el === focusedEl) continue;
+    const r = el.getBoundingClientRect();
+    const tx = r.left + r.width / 2;
+    const ty = r.top + r.height / 2;
+    const dx = tx - cx;
+    const dy = ty - cy;
+
+    let valid = false, primary = 0, secondary = 0;
+    if (dir === 'ArrowRight' && dx > 6)  { valid = true; primary = dx;  secondary = Math.abs(dy); }
+    if (dir === 'ArrowLeft'  && dx < -6) { valid = true; primary = -dx; secondary = Math.abs(dy); }
+    if (dir === 'ArrowDown'  && dy > 6)  { valid = true; primary = dy;  secondary = Math.abs(dx); }
+    if (dir === 'ArrowUp'    && dy < -6) { valid = true; primary = -dy; secondary = Math.abs(dx); }
+    if (!valid) continue;
+
+    // Weight alignment strongly so row/col navigation feels crisp and predictable
+    const score = primary + secondary * 2.6;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) {
+    sfx.move();
+    setFocusedEl(best);
+  }
+}
+
+// Called directly from MainActivity.java dispatchKeyEvent AND keyboard listeners
+window.onTvKey = function(key) {
+  if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+    moveSpatial(key);
+    return;
+  }
+  if (key === 'Enter') {
+    if (focusedEl && !focusedEl.closest('.hidden')) focusedEl.click();
+    return;
+  }
+  if (key === 'KeyQ') {
+    if (activeModal === 'qr') closeQRModal();
+    else if (!activeModal) openQRModal();
+    return;
+  }
+};
+
+window.onTvBack = function() {
+  if (activeModal === 'qr') { closeQRModal(); return 'handled'; }
+  if (activeModal === 'question') { closeQuestionModal(); return 'handled'; }
+  if (activeModal === 'special') { onSpecialContinue(); return 'handled'; }
+  if (activeModal === 'round') {
+    document.getElementById('modal-round').classList.add('hidden');
+    activeModal = null; rebuildNavFocus(); return 'handled';
+  }
+  if (activeScreen === 'board') {
+    document.getElementById('btn-back-menu').click();
+    return 'handled';
+  }
+  return 'exit';
+};
+
+// Keyboard fallback for desktop browser testing (ignored when AndroidBridge handles keys)
+document.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+    if (e.key === 'Escape') { document.activeElement.blur(); setInputMode(false); }
+    return;
+  }
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.key)) {
+    e.preventDefault();
+    window.onTvKey(e.key);
+  } else if (e.key === 'q' || e.key === 'Q' || e.key === 'й' || e.key === 'Й') {
+    e.preventDefault();
+    window.onTvKey('KeyQ');
+  } else if (e.key === 'Escape' || e.key === 'Backspace') {
+    e.preventDefault();
+    window.onTvBack();
+  }
+});
+
+// Init!
+autoPickFreshGame();
+renderSetup();
+</script>
+</body>
+</html>
