@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
 
     private void handleBackButton() {
         webView.evaluateJavascript("window.onTvBack ? window.onTvBack() : 'exit'", value -> {
-            if (""exit"".equals(value)) {
+            if (value != null && value.contains("exit")) {
                 long now = System.currentTimeMillis();
                 if (now - lastBackPressTime < 2200) {
                     finish();
